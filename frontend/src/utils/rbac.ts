@@ -10,6 +10,8 @@ export interface RolePermissions {
   canAccessCustomerPortal: boolean;
   canAccessTellerPortal: boolean;
   canAccessLoanWorkbench: boolean;
+  canAccessBranchManagerPortal: boolean;
+  canAccessRiskPortal: boolean;
   canAccessAdminCompliance: boolean;
   // Customer Portal Privileges
   canViewAllAccounts: boolean;
@@ -38,6 +40,7 @@ const ROLE_PRIORITY: Record<UserRole, number> = {
   AUDITOR: 3,
   RISK_ANALYST: 4,
   BANK_MANAGER: 4,
+  BRANCH_MANAGER: 4,
   ADMIN: 5,
 };
 
@@ -86,6 +89,86 @@ export const LOAN_DEFAULT_PERMISSIONS = [
   'LOAN_MFA_MANAGE',
 ] as const;
 
+export const BRANCH_MANAGER_DEFAULT_PERMISSIONS = [
+  'BRANCH_DASHBOARD_VIEW',
+  'BRANCH_DETAILS_VIEW',
+  'BRANCH_DETAILS_UPDATE',
+  'BRANCH_OPERATIONS_MANAGE',
+  'BRANCH_REPORT_VIEW',
+  'BRANCH_EMPLOYEE_VIEW',
+  'BRANCH_EMPLOYEE_ASSIGN',
+  'BRANCH_EMPLOYEE_UPDATE',
+  'BRANCH_EMPLOYEE_PERFORMANCE_VIEW',
+  'BRANCH_EMPLOYEE_SUSPEND_REQUEST',
+  'BRANCH_CUSTOMER_VIEW',
+  'BRANCH_CUSTOMER_UPDATE',
+  'BRANCH_KYC_REVIEW',
+  'BRANCH_ACCOUNT_VIEW',
+  'BRANCH_ACCOUNT_OPEN_APPROVE',
+  'BRANCH_ACCOUNT_FREEZE_APPROVE',
+  'BRANCH_ACCOUNT_UNFREEZE_APPROVE',
+  'BRANCH_ACCOUNT_CLOSURE_REVIEW',
+  'BRANCH_TRANSACTION_VIEW',
+  'BRANCH_TRANSACTION_MONITOR',
+  'BRANCH_TRANSACTION_APPROVE',
+  'BRANCH_TRANSACTION_REVERSAL_APPROVE',
+  'BRANCH_CASH_POSITION_VIEW',
+  'BRANCH_TELLER_CASH_MONITOR',
+  'BRANCH_CASH_RECONCILIATION_REVIEW',
+  'BRANCH_LOAN_VIEW',
+  'BRANCH_LOAN_REVIEW',
+  'BRANCH_LOAN_APPROVE',
+  'BRANCH_LOAN_REJECT',
+  'BRANCH_LOAN_DISBURSEMENT_APPROVE',
+  'BRANCH_LOAN_REPAYMENT_VIEW',
+  'BRANCH_LOAN_PORTFOLIO_VIEW',
+  'BRANCH_RISK_VIEW',
+  'BRANCH_FRAUD_ALERT_VIEW',
+  'BRANCH_FRAUD_ALERT_ESCALATE',
+  'BRANCH_COMPLAINT_MANAGE',
+  'BRANCH_AUDIT_VIEW',
+  'BRANCH_COMPLIANCE_VIEW',
+  'BRANCH_ANALYTICS_VIEW',
+  'BRANCH_REPORT_EXPORT',
+] as const;
+
+export const RISK_DEFAULT_PERMISSIONS = [
+  'RISK_DASHBOARD_VIEW',
+  'RISK_ANALYTICS_VIEW',
+  'RISK_ALERT_VIEW',
+  'RISK_TRANSACTION_VIEW',
+  'RISK_TRANSACTION_MONITOR',
+  'RISK_TRANSACTION_FLAG',
+  'RISK_TRANSACTION_REVIEW',
+  'RISK_FRAUD_ALERT_VIEW',
+  'RISK_FRAUD_ALERT_ASSIGN',
+  'RISK_FRAUD_ALERT_UPDATE',
+  'RISK_FRAUD_ALERT_ESCALATE',
+  'RISK_FALSE_POSITIVE_MARK',
+  'RISK_CUSTOMER_VIEW',
+  'RISK_CUSTOMER_ASSESS',
+  'RISK_CUSTOMER_RISK_HISTORY_VIEW',
+  'RISK_ACCOUNT_VIEW',
+  'RISK_ACCOUNT_MONITOR',
+  'RISK_ACCOUNT_RESTRICTION_REQUEST',
+  'RISK_CASE_VIEW',
+  'RISK_CASE_CREATE',
+  'RISK_CASE_ASSIGN',
+  'RISK_CASE_UPDATE',
+  'RISK_CASE_NOTE_ADD',
+  'RISK_CASE_EVIDENCE_UPLOAD',
+  'RISK_CASE_ESCALATE',
+  'RISK_CASE_CLOSE',
+  'RISK_LOAN_VIEW',
+  'RISK_LOAN_ASSESS',
+  'RISK_LOAN_ESCALATE',
+  'RISK_RULE_VIEW',
+  'RISK_RULE_CHANGE_REQUEST',
+  'RISK_REPORT_VIEW',
+  'RISK_REPORT_EXPORT',
+  'RISK_AUDIT_VIEW',
+] as const;
+
 export function hasPermission(user: User | null, permission: string): boolean {
   if (!user) return false;
   const roles = user.roles ?? [];
@@ -96,6 +179,13 @@ export function hasPermission(user: User | null, permission: string): boolean {
     return perms.length === 0;
   }
   if (roles.includes('LOAN_OFFICER') && (LOAN_DEFAULT_PERMISSIONS as readonly string[]).includes(permission)) {
+    return perms.length === 0;
+  }
+  if ((roles.includes('BRANCH_MANAGER') || roles.includes('BANK_MANAGER')) &&
+      (BRANCH_MANAGER_DEFAULT_PERMISSIONS as readonly string[]).includes(permission)) {
+    return perms.length === 0;
+  }
+  if (roles.includes('RISK_ANALYST') && (RISK_DEFAULT_PERMISSIONS as readonly string[]).includes(permission)) {
     return perms.length === 0;
   }
   return false;
@@ -115,7 +205,7 @@ export function getPermissions(user: User | null): RolePermissions {
   const hasRole = (role: UserRole) => roles.includes(role);
 
   const isAdmin = hasRole('ADMIN');
-  const isBankManager = hasRole('BANK_MANAGER');
+  const isBranchManager = hasRole('BRANCH_MANAGER') || hasRole('BANK_MANAGER');
   const isRiskAnalyst = hasRole('RISK_ANALYST');
   const isLoanOfficer = hasRole('LOAN_OFFICER');
   const isAuditor = hasRole('AUDITOR');
@@ -131,6 +221,8 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessCustomerPortal: true,
       canAccessTellerPortal: true,
       canAccessLoanWorkbench: true,
+      canAccessBranchManagerPortal: true,
+      canAccessRiskPortal: true,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -154,16 +246,18 @@ export function getPermissions(user: User | null): RolePermissions {
     };
   }
 
-  if (isBankManager) {
+  if (isBranchManager) {
     return {
-      primaryRole: 'BANK_MANAGER',
-      designationTitle: 'Branch Bank Manager',
+      primaryRole: hasRole('BRANCH_MANAGER') ? 'BRANCH_MANAGER' : 'BANK_MANAGER',
+      designationTitle: 'Branch Manager',
       tierLevel: 4,
-      tierLabel: 'Tier 4 • Branch Supervisor',
+      tierLabel: 'Tier 4 • Branch Authority',
       canAccessOverview: true,
       canAccessCustomerPortal: false,
-      canAccessTellerPortal: true,
-      canAccessLoanWorkbench: true,
+      canAccessTellerPortal: false,
+      canAccessLoanWorkbench: false,
+      canAccessBranchManagerPortal: true,
+      canAccessRiskPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -178,13 +272,13 @@ export function getPermissions(user: User | null): RolePermissions {
       canEditAccountLimits: true,
       canEditAccountStatus: true,
       grantedCapabilities: [
-        'Approve/reject teller service requests, cheques, reversals & EOD drawer reconciliations',
-        'Verify customer KYC profiles & resolve escalated branch complaints',
-        'Inspect assigned branch accounts, audit reports & fraud compliance analytics',
+        'Supervise assigned branch operations, employees, vaults & delegated approval queues',
+        'Verify customer KYC profiles, clear cheques, approve reversals & resolve escalated complaints',
+        'Approve standard & delegated branch loans, review risk flags & inspect branch audit trails',
       ],
       restrictedCapabilities: [
         'Segregation of duties: cannot self-approve requests or reconciliations they submitted',
-        'Branch isolation: restricted to assigned branch operations',
+        'Branch isolation: strictly scoped to assigned branch records (BR001 / BR002)',
       ],
     };
   }
@@ -194,11 +288,13 @@ export function getPermissions(user: User | null): RolePermissions {
       primaryRole: 'RISK_ANALYST',
       designationTitle: 'Risk & Compliance Analyst',
       tierLevel: 4,
-      tierLabel: 'Tier 4 • Governance & Risk Edit',
+      tierLabel: 'Tier 4 • Surveillance & Investigation',
       canAccessOverview: true,
-      canAccessCustomerPortal: true,
+      canAccessCustomerPortal: false,
       canAccessTellerPortal: false,
-      canAccessLoanWorkbench: true,
+      canAccessLoanWorkbench: false,
+      canAccessBranchManagerPortal: false,
+      canAccessRiskPortal: true,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -209,17 +305,17 @@ export function getPermissions(user: User | null): RolePermissions {
       canApproveHighValueLoans: false,
       canDisburseLoans: false,
       canResolveFraudAlerts: true,
-      canFreezeAccounts: true,
-      canEditAccountLimits: true,
+      canFreezeAccounts: false,
+      canEditAccountLimits: false,
       canEditAccountStatus: false,
       grantedCapabilities: [
-        'Triage & resolve fraud surveillance alerts',
-        'Freeze / unfreeze accounts & edit daily/per-txn limits',
-        'Inspect all customer accounts & loan portfolios (read-only)',
+        'Investigate fraud alerts, monitor suspicious transactions & assess customer/loan risk',
+        'Open investigation cases, upload secured evidence & escalate critical risk cases',
+        'Recommend account freeze / restriction via Maker-Checker approval workflow',
       ],
       restrictedCapabilities: [
-        'Cannot approve or disburse loans',
-        'Cannot edit customer profile details or initiate transfers',
+        'Cannot directly freeze accounts, alter limits, approve/disburse loans, or edit production risk rules',
+        'Branch isolation: strictly scoped to assigned branch surveillance',
       ],
     };
   }
@@ -234,6 +330,8 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessCustomerPortal: false,
       canAccessTellerPortal: true,
       canAccessLoanWorkbench: true,
+      canAccessBranchManagerPortal: true,
+      canAccessRiskPortal: true,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -267,6 +365,8 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessCustomerPortal: false,
       canAccessTellerPortal: false,
       canAccessLoanWorkbench: true,
+      canAccessBranchManagerPortal: false,
+      canAccessRiskPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -302,6 +402,8 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessCustomerPortal: false,
       canAccessTellerPortal: true,
       canAccessLoanWorkbench: true,
+      canAccessBranchManagerPortal: false,
+      canAccessRiskPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -337,6 +439,8 @@ export function getPermissions(user: User | null): RolePermissions {
     canAccessCustomerPortal: true,
     canAccessTellerPortal: false,
     canAccessLoanWorkbench: false,
+    canAccessBranchManagerPortal: false,
+    canAccessRiskPortal: false,
     canAccessAdminCompliance: false,
     canViewAllAccounts: false,
     canPerformTransactions: true,

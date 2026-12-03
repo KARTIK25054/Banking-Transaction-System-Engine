@@ -64,13 +64,14 @@ class SchemaAndRepositoryIntegrationTest {
     @DisplayName("Verify initial seed data populated by migration V2")
     void testSeedDataPopulation() {
         // Roles check
-        assertEquals(7, roleRepository.count(), "All 7 banking roles must be seeded");
+        assertEquals(8, roleRepository.count(), "All 8 banking roles must be seeded");
         assertTrue(roleRepository.findByName(RoleName.ADMIN).isPresent());
         assertTrue(roleRepository.findByName(RoleName.CUSTOMER).isPresent());
         assertTrue(roleRepository.findByName(RoleName.TELLER).isPresent());
         assertTrue(roleRepository.findByName(RoleName.RISK_ANALYST).isPresent());
         assertTrue(roleRepository.findByName(RoleName.LOAN_OFFICER).isPresent());
         assertTrue(roleRepository.findByName(RoleName.BANK_MANAGER).isPresent());
+        assertTrue(roleRepository.findByName(RoleName.BRANCH_MANAGER).isPresent());
         assertTrue(roleRepository.findByName(RoleName.AUDITOR).isPresent());
 
         // Users check

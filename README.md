@@ -86,6 +86,8 @@ The orchestration will automatically provision:
 * **Customer Banking Portal:** `http://localhost:3000/customer`
 * **Bank Teller Workbench:** `http://localhost:3000/teller`
 * **Loan Officer Workbench:** `http://localhost:3000/loans`
+* **Branch Manager Command Center:** `http://localhost:3000/branch-manager`
+* **Risk Analyst Surveillance Center:** `http://localhost:3000/risk-analyst`
 * **Admin & Compliance Dashboard:** `http://localhost:3000/admin`
 * **Security & MFA Center:** `http://localhost:3000/security`
 * **Backend Health & Metrics:** `http://localhost:8080/actuator/health`
@@ -98,10 +100,12 @@ The orchestration will automatically provision:
 | `priya_patel` | Priya Patel | `CUSTOMER` (`ACC2004`) | `BR001` |
 | `rohan_kulkarni` | Rohan Kulkarni | `TELLER` (`EMP2041` / `TLR101`) | `BR001` • `DRW-BR001-01` |
 | `daniel_brooks` | Daniel Brooks | `TELLER` (`EMP2042` / `TLR201`) | `BR002` • `DRW-BR002-01` |
-| `vikram_mehta` | Vikram Mehta | `BANK_MANAGER` (`EMP3010` / `MGR101`) | `BR001` Supervisor |
+| `vikram_mehta` | Vikram Mehta | `BRANCH_MANAGER`, `BANK_MANAGER` (`EMP1010` / `BMGR101`) | `BR001` Oversight |
+| `sanjay_kapoor` | Sanjay Kapoor | `BRANCH_MANAGER` (`EMP1020` / `BMGR201`) | `BR002` Oversight |
 | `ananya_verma` | Ananya Verma | `LOAN_OFFICER` (`EMP3041` / `LO301`) | `BR001` Credit Underwriting |
 | `meera_iyer` | Meera Iyer | `LOAN_OFFICER` (`EMP3042` / `LO302`) | `BR002` Credit Underwriting |
-| `kavya_nair` | Kavya Nair | `RISK_ANALYST` | Compliance |
+| `kavya_nair` | Kavya Nair | `RISK_ANALYST` (`EMP4010` / `RA401`) | `BR001` Risk Surveillance |
+| `arjun_rao` | Arjun Rao | `RISK_ANALYST` (`EMP4020` / `RA402`) | `BR002` Risk Surveillance |
 | `elena_rostova` | Elena Rostova | `AUDITOR` | Read-Only Audit |
 | `system_administrator` | System Administrator | `ADMIN` | Global |
 
@@ -219,6 +223,43 @@ Results executed against PostgreSQL 18.3 under high multi-threaded saturation:
 | **Loan Officer** | `GET/POST` | `/api/loan-officer/overdue` | DPD delinquency aging & `/overdue/{loanId}/follow-up` recovery commitment/escalation log |
 | **Loan Officer** | `GET/POST` | `/api/loan-officer/communications` | Internal notification dispatch & communication history audit |
 | **Loan Officer** | `GET` | `/api/loan-officer/portfolio` | Category distribution, approval ratios, monthly trends & `/reports/export/csv` |
+| **Branch Manager** | `GET` | `/api/branch-manager/dashboard` | Executive branch dashboard with 10 KPIs, 8 charts & 8 operational panels |
+| **Branch Manager** | `GET/PUT` | `/api/branch-manager/branch` | View & update assigned branch config, operating hours, vault & thresholds |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/employees` | Staff roster, performance metrics, `/assign` tasks & `/suspension-request` |
+| **Branch Manager** | `GET/PUT` | `/api/branch-manager/customers` | Masked customer directory & `/{id}/kyc` review; `/accounts` & `/control-request` |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/transactions` | High-value/failed/reversed monitoring, receipt audit & `/escalate` suspicious activity |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/cash` | Vault cash, teller drawers & `/reconciliations/{id}/review` verification |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/loans` | Branch loan oversight & `/{loanId}/decision` respecting delegated approval limits |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/approvals` | Unified Maker-Checker approval queue (`PENDING` / `ESCALATED` / `APPROVED` / `REJECTED`) |
+| **Branch Manager** | `GET/POST` | `/api/branch-manager/risk` | Fraud alert acknowledgement & `/fraud-alerts/{id}/escalate` (evidence immutable) |
+| **Branch Manager** | `GET` | `/api/branch-manager/reports` | Date-filtered branch reports, `/compliance`, `/audit-logs` & `/reports/export/csv` |
+| **Risk Analyst** | `GET` | `/api/risk-analyst/dashboard` | 8 KPI cards, 6 telemetry charts (unverified alerts vs confirmed cases), queue & live feed |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/transactions` | Behavioral baseline comparison (`/{id}`) & suspicious flag/review documentation (`/{id}/review`) |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/alerts` | Fraud alert triage, assignment, false-positive justification, linking & escalation (`/{id}/action`) |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/customers` | Explainable customer risk profiles (KYC, velocity, alert history, loan exposure) & recompute (`/{id}/assess`) |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/accounts` | Dormancy, repeated alert & linked account monitoring + Maker-Checker `/{acc}/restriction-request` |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/cases` | State-machine investigation workspace (`/{id}/transition`, `/{id}/notes`, multipart `/evidence`, `/evidence/{id}/download`) |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/loans` | Verification/repayment loan risk indicators & `/{loanId}/escalate` |
+| **Risk Analyst** | `GET/POST` | `/api/risk-analyst/rules` | Read-only risk engine catalog, `/{id}/change-request` proposal & Admin-only `rule-change-requests/{ref}/decision` |
+| **Risk Analyst** | `GET` | `/api/risk-analyst/reports` | Period risk reports, `/reports/export` (masked CSV `****XXXX`) & `/audit-logs` |
+
+---
+
+## Enterprise Risk Analyst Module Architecture (Migration V12)
+
+Flyway migration `V12__risk_analyst_module_schema.sql` introduces **35 granular `RISK_*` permissions**, `risk_analyst_profiles` (`kavya_nair` `RA401` on `BR001`, `arjun_rao` `RA402` on `BR002`), explainable `customer_risk_profiles`, investigation workbench (`risk_investigations`, `risk_case_notes`, `risk_evidence`), `risk_rules`, `risk_rule_change_requests`, `risk_escalations`, and immutable `risk_audit_logs`.
+
+* **Segregation of Duties & Dual Control:** `RISK_ANALYST` cannot directly freeze/unfreeze accounts, edit limits, approve/disburse loans, alter customer balances, or approve production rule changes (`RISK_RULE_CHANGE_APPROVE` reserved for `ADMIN`). Account restrictions route through `BranchApprovalRequest` Maker-Checker review.
+* **Branch Isolation & Strict Investigation State Machine:** Branch-assigned analysts are restricted to their assigned branch (`403 Forbidden` cross-branch). Investigation statuses enforce valid transitions (`NEW -> ASSIGNED -> UNDER_INVESTIGATION -> AWAITING_INFORMATION -> ESCALATED -> RESOLVED -> CLOSED`).
+
+---
+
+## Branch Manager Module Architecture (Migration V11)
+
+Flyway migration `V11__branch_manager_module_schema.sql` introduces the `BRANCH_MANAGER` role, **40 granular `BRANCH_*` permissions**, extended branch configuration columns on `branches`, `branch_manager_profiles` (`vikram_mehta` `BMGR101` on `BR001`, `sanjay_kapoor` `BMGR201` on `BR002`), centralized `branch_approval_requests`, `fraud_alert_escalations`, `employee_assignments`, and immutable `branch_audit_logs`.
+
+* **Branch Isolation & Authority Limits:** Branch Managers are locked strictly to their assigned branch (`403 Forbidden` on cross-branch queries) and delegated limits (`delegated_txn_limit`, `delegated_loan_limit`); requests above delegated authority must be escalated to HQ.
+* **Maker-Checker & Immutable Evidence:** Managers cannot self-approve requests they initiated, cannot directly alter account balances or completed transactions, and can acknowledge/escalate fraud alerts without altering forensic `risk_assessments`.
 
 ---
 

@@ -71,7 +71,7 @@ public class AccountController {
     }
 
     @PutMapping("/{accountNumber}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<AccountResponse>> updateAccountStatus(
             @PathVariable("accountNumber") String accountNumber,
             @Valid @RequestBody AccountStatusUpdateRequest request) {
@@ -80,7 +80,7 @@ public class AccountController {
     }
 
     @GetMapping("/{accountNumber}/history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST', 'TELLER', 'LOAN_OFFICER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST', 'TELLER', 'LOAN_OFFICER', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<List<AccountStatusHistoryResponse>>> getAccountStatusHistory(
             @PathVariable("accountNumber") String accountNumber) {
         List<AccountStatusHistoryResponse> history = accountService.getAccountStatusHistory(accountNumber);
@@ -88,7 +88,7 @@ public class AccountController {
     }
 
     @PostMapping("/{accountNumber}/freeze")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<AccountResponse>> freezeAccount(
             @PathVariable("accountNumber") String accountNumber,
             @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails userDetails,
@@ -98,7 +98,7 @@ public class AccountController {
     }
 
     @PostMapping("/{accountNumber}/unfreeze")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<AccountResponse>> unfreezeAccount(
             @PathVariable("accountNumber") String accountNumber,
             @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails userDetails,
@@ -108,7 +108,7 @@ public class AccountController {
     }
 
     @GetMapping("/{accountNumber}/limits")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST', 'TELLER', 'CUSTOMER', 'LOAN_OFFICER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST', 'TELLER', 'CUSTOMER', 'LOAN_OFFICER', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<AccountTransactionLimitResponse>> getAccountLimits(
             @PathVariable("accountNumber") String accountNumber) {
         AccountTransactionLimitResponse response = accountService.getAccountLimits(accountNumber);
@@ -116,7 +116,7 @@ public class AccountController {
     }
 
     @PutMapping("/{accountNumber}/limits")
-    @PreAuthorize("hasAnyRole('ADMIN', 'RISK_ANALYST')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'BRANCH_MANAGER', 'BANK_MANAGER')")
     public ResponseEntity<ApiResponse<AccountTransactionLimitResponse>> updateAccountLimits(
             @PathVariable("accountNumber") String accountNumber,
             @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails userDetails,

@@ -32,11 +32,21 @@ import {
   Banknote,
   ChevronDown,
   PanelLeftClose,
-  PanelLeftOpen
+  PanelLeftOpen,
+  Activity,
+  AlertTriangle,
+  Sliders,
+  FileSearch,
+  FileSpreadsheet,
+  UserCheck,
+  Snowflake,
+  Eye
 } from 'lucide-react';
 import CustomerPortal from './pages/CustomerPortal';
 import TellerPortal, { TELLER_TABS } from './pages/TellerPortal';
 import LoanOfficerDashboard, { LOAN_OFFICER_TABS } from './pages/LoanOfficerDashboard';
+import BranchManagerDashboard, { BRANCH_MANAGER_TABS } from './pages/BranchManagerDashboard';
+import RiskAnalystDashboard from './pages/RiskAnalystDashboard';
 import AdminComplianceDashboard from './pages/AdminComplianceDashboard';
 import LoginPage from './pages/LoginPage';
 import { MfaSecurityCenter } from './components/MfaSecurityCenter';
@@ -73,6 +83,28 @@ const HomeLanding: React.FC = () => {
 
         {/* Primary Navigation Cards (Upper Tiles - Dark Beige) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4 text-left">
+          {perms.canAccessBranchManagerPortal && (
+            <Link
+              to="/branch-manager"
+              className="group p-6 rounded-2xl bg-[#E9D9C0] hover:bg-[#E2CEAF] border border-[#CEB896] hover:border-[#70411A] transition-all duration-200 shadow-md flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-xl bg-white/85 border border-[#CEB896] text-[#70411A] flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-sm">
+                  <Building2 className="w-6 h-6" />
+                </div>
+                <h2 className="text-lg font-bold text-[#1B130D] group-hover:text-[#542F11] transition-colors">
+                  Branch Manager Oversight
+                </h2>
+                <p className="text-sm text-[#3F3124] mt-2 leading-normal font-medium">
+                  Supervise branch vaults, delegated approvals, staff workload, KYC compliance &amp; risk escalations.
+                </p>
+              </div>
+              <div className="mt-6 flex items-center text-xs font-bold text-[#542F11] group-hover:translate-x-1 transition-transform">
+                Open branch portal <ChevronRight className="w-4 h-4 ml-1" />
+              </div>
+            </Link>
+          )}
+
           {perms.canAccessTellerPortal && (
             <Link
               to="/teller?tab=dashboard"
@@ -311,12 +343,86 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   const perms = getPermissions(user);
   const [tellerGroupOpen, setTellerGroupOpen] = useState(true);
   const [loanGroupOpen, setLoanGroupOpen] = useState(true);
+  const [branchGroupOpen, setBranchGroupOpen] = useState(true);
+  const [openRiskGroups, setOpenRiskGroups] = useState<Record<string, boolean>>({
+    'Risk Dashboard': true,
+    'Transaction Monitoring': true,
+    'Fraud & Customer Risk': false,
+    'Investigations & Loans': true,
+    'Rules, Reports & Audit': false,
+  });
+
+  const toggleRiskGroup = (title: string) =>
+    setOpenRiskGroups((prev) => ({ ...prev, [title]: !prev[title] }));
 
   const isActive = (path: string) => location.pathname === path;
   const searchParams = new URLSearchParams(location.search);
   const currentCustomerSection = searchParams.get('section') || 'transfers';
   const currentTellerTab = searchParams.get('tab') || 'dashboard';
   const currentLoanTab = searchParams.get('tab') || 'dashboard';
+  const currentBranchTab = searchParams.get('tab') || 'dashboard';
+  const currentRiskTab = searchParams.get('tab') || 'overview';
+
+  const riskNavGroups = [
+    {
+      title: 'Risk Dashboard',
+      items: [
+        { tab: 'overview', label: 'Risk Overview', icon: Activity },
+        { tab: 'monitoring', label: 'Risk Monitoring', icon: Eye },
+        { tab: 'critical-alerts', label: 'Critical Alerts', icon: AlertTriangle },
+        { tab: 'pending-queue', label: 'Pending Investigations', icon: FileSearch },
+        { tab: 'activity', label: 'Recent Activities', icon: ClipboardList },
+      ],
+    },
+    {
+      title: 'Transaction Monitoring',
+      items: [
+        { tab: 'transactions', label: 'All Monitored Txns', icon: ArrowRightLeft },
+        { tab: 'suspicious-txns', label: 'Suspicious Transactions', icon: AlertTriangle },
+        { tab: 'high-value-txns', label: 'High-Value Transactions', icon: Banknote },
+        { tab: 'unusual-deposits', label: 'Unusual Deposits', icon: PiggyBank },
+        { tab: 'unusual-withdrawals', label: 'Unusual Withdrawals', icon: Wallet },
+        { tab: 'unusual-transfers', label: 'Unusual Fund Transfers', icon: Repeat },
+        { tab: 'failed-txns', label: 'Repeated Failed Txns', icon: XCircle },
+      ],
+    },
+    {
+      title: 'Fraud & Customer Risk',
+      items: [
+        { tab: 'fraud-alerts', label: 'Fraud Alerts', icon: ShieldAlert },
+        { tab: 'ato-detection', label: 'Account Takeover', icon: Lock },
+        { tab: 'login-activity', label: 'Unusual Login Activity', icon: ShieldCheck },
+        { tab: 'customers', label: 'Customer Risk Profiles', icon: UserCheck },
+        { tab: 'high-risk-customers', label: 'High-Risk Customers', icon: AlertTriangle },
+        { tab: 'accounts', label: 'Account Risk Monitoring', icon: CreditCard },
+        { tab: 'frozen-accounts', label: 'Frozen Accounts', icon: Snowflake },
+        { tab: 'dormant-accounts', label: 'Dormant Activity', icon: RefreshCw },
+      ],
+    },
+    {
+      title: 'Investigations & Loans',
+      items: [
+        { tab: 'investigations', label: 'All Investigations', icon: FileSearch },
+        { tab: 'my-investigations', label: 'My Investigations', icon: ClipboardList },
+        { tab: 'escalated-cases', label: 'Escalated Cases', icon: ShieldAlert },
+        { tab: 'resolved-cases', label: 'Resolved Investigations', icon: CheckCircle2 },
+        { tab: 'loans', label: 'Loan Risk Overview', icon: FileCheck2 },
+        { tab: 'loan-verification', label: 'Incomplete KYC Loans', icon: FileCheck2 },
+        { tab: 'loan-overdue', label: 'Overdue Loan Risk', icon: AlertTriangle },
+      ],
+    },
+    {
+      title: 'Rules, Reports & Audit',
+      items: [
+        { tab: 'rules', label: 'Risk & Fraud Rules', icon: Sliders },
+        { tab: 'reports', label: 'Reports & Masked CSV', icon: FileSpreadsheet },
+        { tab: 'audit-logs', label: 'Risk & Audit Trail', icon: ClipboardList },
+        { tab: 'profile', label: 'Analyst Profile & MFA', icon: ShieldCheck },
+      ],
+    },
+  ];
+
+  const permittedBranchTabs = BRANCH_MANAGER_TABS.filter((t) => hasPermission(user, t.permission));
 
   const permittedTellerTabs = TELLER_TABS.filter(
     (t) =>
@@ -390,6 +496,20 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
       icon: Wallet,
       allowed: perms.canAccessCustomerPortal,
       activeClass: 'bg-[#EFE2CE] text-[#70411A] border border-[#D9A86C]/70 font-bold shadow-md',
+    },
+    {
+      to: '/branch-manager',
+      label: 'Branch Manager',
+      icon: Building2,
+      allowed: perms.canAccessBranchManagerPortal,
+      activeClass: 'bg-[#EFE2CE] text-[#542F11] border border-[#D9A86C]/70 font-bold shadow-md',
+    },
+    {
+      to: '/risk-analyst',
+      label: 'Risk Surveillance',
+      icon: Activity,
+      allowed: perms.canAccessRiskPortal,
+      activeClass: 'bg-[#EFE2CE] text-[#542F11] border border-[#D9A86C]/70 font-bold shadow-md',
     },
     {
       to: '/loans',
@@ -483,6 +603,93 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
               </Link>
             );
           })}
+
+          {/* Dedicated Risk Analyst Surveillance Collapsible Groups */}
+          {perms.canAccessRiskPortal &&
+            riskNavGroups.map((group) => {
+              const groupExpanded = Boolean(openRiskGroups[group.title]);
+              return (
+                <div key={group.title} className="pt-3 space-y-1">
+                  {!isCollapsed ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleRiskGroup(group.title)}
+                      className="w-full px-3 pb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#D9A86C]/90 hover:text-[#D9A86C]"
+                    >
+                      <span>{group.title}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${groupExpanded ? '' : '-rotate-90'}`} />
+                    </button>
+                  ) : (
+                    <div className="border-t border-white/10 my-2" />
+                  )}
+                  {(isCollapsed || groupExpanded) &&
+                    group.items.map((item) => {
+                      const ItemIcon = item.icon;
+                      const itemActive = location.pathname === '/risk-analyst' && currentRiskTab === item.tab;
+                      return (
+                        <Link
+                          key={item.tab}
+                          to={`/risk-analyst?tab=${item.tab}`}
+                          title={isCollapsed ? item.label : undefined}
+                          onClick={onCloseMobile}
+                          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${
+                            isCollapsed ? 'justify-center' : ''
+                          } ${
+                            itemActive
+                              ? 'bg-[#EFE2CE] text-[#1B130D] border border-[#D9A86C]/70 font-bold shadow-md'
+                              : 'text-[#EFE4D2]/85 hover:text-white hover:bg-[#362A1F] border border-transparent'
+                          }`}
+                        >
+                          <ItemIcon className="w-4 h-4 shrink-0" />
+                          {!isCollapsed && <span className="truncate">{item.label}</span>}
+                        </Link>
+                      );
+                    })}
+                </div>
+              );
+            })}
+
+          {/* Dedicated Branch Manager Operations Navigation Group */}
+          {perms.canAccessBranchManagerPortal && (
+            <div className="pt-3 space-y-1">
+              {!isCollapsed ? (
+                <button
+                  type="button"
+                  onClick={() => setBranchGroupOpen((o) => !o)}
+                  className="w-full px-3 pb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#D9A86C]/90 hover:text-[#D9A86C]"
+                >
+                  <span>Branch Operations</span>
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${branchGroupOpen ? '' : '-rotate-90'}`} />
+                </button>
+              ) : (
+                <div className="border-t border-white/10 my-2" />
+              )}
+
+              {(isCollapsed || branchGroupOpen) &&
+                permittedBranchTabs.map((tab) => {
+                  const TabIcon = tab.icon;
+                  const tabActive = location.pathname === '/branch-manager' && currentBranchTab === tab.id;
+                  return (
+                    <Link
+                      key={tab.id}
+                      to={`/branch-manager?tab=${tab.id}`}
+                      title={isCollapsed ? tab.label : undefined}
+                      onClick={onCloseMobile}
+                      className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${
+                        isCollapsed ? 'justify-center' : ''
+                      } ${
+                        tabActive
+                          ? 'bg-[#EFE2CE] text-[#1B130D] border border-[#D9A86C]/70 font-bold shadow-md'
+                          : 'text-[#EFE4D2]/85 hover:text-white hover:bg-[#362A1F] border border-transparent'
+                      }`}
+                    >
+                      <TabIcon className="w-4 h-4 shrink-0" />
+                      {!isCollapsed && <span className="truncate">{tab.label}</span>}
+                    </Link>
+                  );
+                })}
+            </div>
+          )}
 
           {/* Dedicated Teller Operations Navigation Group */}
           {perms.canAccessTellerPortal && (
@@ -615,7 +822,9 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
                   {perms.designationTitle}
                 </div>
                 <div className="text-[#D9A86C] text-[9px] font-mono truncate font-semibold">
-                  {user?.branchCode ? `${user.branchCode} • ${user.drawerCode || perms.tierLabel}` : perms.tierLabel}
+                  {user?.branchCode
+                    ? `${user.branchCode} • ${user.managerId || user.officerId || user.drawerCode || perms.tierLabel}`
+                    : perms.tierLabel}
                 </div>
               </div>
             )}
@@ -829,14 +1038,36 @@ const AuthenticatedApp: React.FC = () => {
             <Route path="/" element={<HomeLanding />} />
             <Route path="/customer" element={<CustomerPortal />} />
             <Route
+              path="/branch-manager"
+              element={
+                perms.canAccessBranchManagerPortal ? (
+                  <BranchManagerDashboard />
+                ) : (
+                  <AccessRestricted requiredTier="Branch Manager or Admin (Tier 4+)" />
+                )
+              }
+            />
+            <Route
+              path="/risk-analyst"
+              element={
+                perms.canAccessRiskPortal ? (
+                  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                    <RiskAnalystDashboard />
+                  </div>
+                ) : (
+                  <AccessRestricted requiredTier="Risk Analyst, Auditor, or Admin (Tier 3+)" />
+                )
+              }
+            />
+            <Route
               path="/teller"
               element={
-                perms.canAccessTellerPortal ? (
+                perms.canAccessTellerPortal || perms.canAccessBranchManagerPortal ? (
                   <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
                     <TellerPortal />
                   </div>
                 ) : (
-                  <AccessRestricted requiredTier="Branch Teller, Bank Manager, Auditor, or Admin" />
+                  <AccessRestricted requiredTier="Branch Teller, Branch Manager, Auditor, or Admin" />
                 )
               }
             />
@@ -844,10 +1075,10 @@ const AuthenticatedApp: React.FC = () => {
             <Route
               path="/loans"
               element={
-                perms.canAccessLoanWorkbench ? (
+                perms.canAccessLoanWorkbench || perms.canAccessBranchManagerPortal ? (
                   <LoanOfficerDashboard />
                 ) : (
-                  <AccessRestricted requiredTier="Loan Officer (Tier 3+)" />
+                  <AccessRestricted requiredTier="Loan Officer or Branch Manager (Tier 3+)" />
                 )
               }
             />

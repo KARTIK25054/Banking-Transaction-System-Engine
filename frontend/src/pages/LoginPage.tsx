@@ -50,9 +50,11 @@ export const LoginPage: React.FC = () => {
 
   const routeForUser = (userStr: string) => {
     const lowerUser = userStr.trim().toLowerCase();
-    if (lowerUser.includes('teller') || lowerUser === 'rohan_kulkarni' || lowerUser === 'daniel_brooks' || lowerUser === 'vikram_mehta') return '/teller';
-    if (lowerUser.includes('loan') || lowerUser === 'ananya_verma') return '/loans';
-    if (lowerUser.includes('admin') || lowerUser.includes('analyst') || lowerUser === 'kavya_nair' || lowerUser === 'elena_rostova') return '/admin';
+    if (lowerUser.includes('teller') || lowerUser === 'rohan_kulkarni' || lowerUser === 'daniel_brooks') return '/teller';
+    if (lowerUser.includes('branch') || lowerUser.includes('manager') || lowerUser === 'vikram_mehta' || lowerUser === 'sanjay_kapoor') return '/branch-manager';
+    if (lowerUser.includes('loan') || lowerUser === 'ananya_verma' || lowerUser === 'meera_iyer') return '/loans';
+    if (lowerUser.includes('risk') || lowerUser === 'kavya_nair' || lowerUser === 'arjun_rao') return '/risk-analyst';
+    if (lowerUser.includes('admin') || lowerUser.includes('analyst') || lowerUser === 'elena_rostova') return '/admin';
     return '/customer';
   };
 
@@ -413,18 +415,18 @@ export const LoginPage: React.FC = () => {
                 },
                 {
                   username: 'vikram_mehta',
-                  route: '/teller',
+                  route: '/branch-manager',
                   name: 'Vikram Mehta',
-                  subtitle: 'Tier 4: Bank Manager • Branch Approvals',
+                  subtitle: 'Tier 4: Branch Manager • BR001 Oversight',
                   icon: Briefcase,
                   iconClass: 'bg-[#EFE2CE] border border-[#D9C7AB] shadow-md text-[#70411A]',
                   hoverClass: 'group-hover:text-[#70411A]',
                 },
                 {
                   username: 'kavya_nair',
-                  route: '/admin',
+                  route: '/risk-analyst',
                   name: 'Kavya Nair',
-                  subtitle: 'Tier 4: Risk Analyst • Governance',
+                  subtitle: 'Tier 4: Risk Analyst • BR001 Risk Ops',
                   icon: Activity,
                   iconClass: 'bg-[#EFE2CE] border border-[#D9C7AB] shadow-md text-[#4E3424]',
                   hoverClass: 'group-hover:text-[#4E3424]',

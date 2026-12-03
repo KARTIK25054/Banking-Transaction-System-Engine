@@ -132,7 +132,7 @@ public class TellerOperationsService {
     @Transactional
     public TellerCustomerSummaryResponse updateKycStatus(String username, String customerNumber, String kycStatus) {
         User actor = accessService.getUser(username);
-        if (!accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.ADMIN)) {
+        if (!accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.ADMIN)) {
             throw new AccessDeniedException("Only Bank Manager or Admin can update KYC verification status");
         }
         Customer customer = customerRepository.findByCustomerNumber(customerNumber)
@@ -194,7 +194,7 @@ public class TellerOperationsService {
 
         String targetStatus = request.getStatus().trim().toUpperCase();
         User actor = accessService.getUser(username);
-        boolean isClearingAuthority = accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.ADMIN);
+        boolean isClearingAuthority = accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.ADMIN);
 
         if (("CLEARED".equals(targetStatus) || "BOUNCED".equals(targetStatus)) && !isClearingAuthority) {
             throw new AccessDeniedException("Teller cannot independently mark cheques as CLEARED or BOUNCED. Bank Manager or Admin clearing required.");
@@ -273,7 +273,7 @@ public class TellerOperationsService {
     @Transactional
     public ServiceRequestResponse decideServiceRequest(String username, String requestId, ApprovalDecisionRequest decision) {
         User actor = accessService.getUser(username);
-        if (!accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.ADMIN)) {
+        if (!accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.ADMIN)) {
             throw new AccessDeniedException("Only Bank Manager or Admin can approve or reject service requests");
         }
         ServiceRequest sr = serviceRequestRepository.findByRequestId(requestId)
@@ -392,7 +392,7 @@ public class TellerOperationsService {
         accessService.assertBranchAccess(username, c.getBranch());
 
         User actor = accessService.getUser(username);
-        boolean canResolve = accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.ADMIN, RoleName.RISK_ANALYST);
+        boolean canResolve = accessService.hasAnyRole(actor, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.ADMIN, RoleName.RISK_ANALYST);
 
         if (dto.getStatus() != null && !dto.getStatus().isBlank()) {
             String target = dto.getStatus().trim().toUpperCase();

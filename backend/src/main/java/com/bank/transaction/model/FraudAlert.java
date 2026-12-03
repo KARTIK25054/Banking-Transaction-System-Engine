@@ -38,6 +38,27 @@ public class FraudAlert {
     @Column(name = "resolved_at")
     private OffsetDateTime resolvedAt;
 
+    @Column(name = "alert_category", nullable = false, length = 60)
+    private String alertCategory = "UNUSUAL_ACTIVITY";
+
+    @Column(name = "assigned_analyst", length = 50)
+    private String assignedAnalyst;
+
+    @Column(name = "false_positive_reason", length = 500)
+    private String falsePositiveReason;
+
+    @Column(name = "linked_alert_ids", length = 255)
+    private String linkedAlertIds;
+
+    @Column(name = "recommended_action", length = 120)
+    private String recommendedAction;
+
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt = OffsetDateTime.now();
+
+    @PreUpdate
+    public void preUpdate() { this.updatedAt = OffsetDateTime.now(); }
+
     public FraudAlert() {}
 
     public FraudAlert(RiskAssessment riskAssessment, String transactionId, Long accountId) {
@@ -118,6 +139,18 @@ public class FraudAlert {
     public void setResolvedAt(OffsetDateTime resolvedAt) {
         this.resolvedAt = resolvedAt;
     }
+
+    public String getAlertCategory() { return alertCategory; }
+    public void setAlertCategory(String alertCategory) { this.alertCategory = alertCategory; }
+    public String getAssignedAnalyst() { return assignedAnalyst; }
+    public void setAssignedAnalyst(String assignedAnalyst) { this.assignedAnalyst = assignedAnalyst; }
+    public String getFalsePositiveReason() { return falsePositiveReason; }
+    public void setFalsePositiveReason(String falsePositiveReason) { this.falsePositiveReason = falsePositiveReason; }
+    public String getLinkedAlertIds() { return linkedAlertIds; }
+    public void setLinkedAlertIds(String linkedAlertIds) { this.linkedAlertIds = linkedAlertIds; }
+    public String getRecommendedAction() { return recommendedAction; }
+    public void setRecommendedAction(String recommendedAction) { this.recommendedAction = recommendedAction; }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }
 
     @Override
     public boolean equals(Object o) {

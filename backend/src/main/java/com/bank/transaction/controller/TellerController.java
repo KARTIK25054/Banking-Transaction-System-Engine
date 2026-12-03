@@ -42,7 +42,7 @@ public class TellerController {
     }
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAuthority('TRANSACTION_VIEW') and hasAnyRole('TELLER', 'BANK_MANAGER', 'ADMIN', 'AUDITOR')")
+    @PreAuthorize("hasAuthority('TRANSACTION_VIEW') and hasAnyRole('TELLER', 'BANK_MANAGER', 'BRANCH_MANAGER', 'ADMIN', 'AUDITOR')")
     public ResponseEntity<ApiResponse<TellerDashboardResponse>> getDashboard(@AuthenticationPrincipal UserDetails user) {
         return ResponseEntity.ok(ApiResponse.ok("Teller dashboard loaded", cashTxService.getDashboard(user.getUsername())));
     }

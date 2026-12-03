@@ -484,8 +484,8 @@ public class LoanUnderwritingService {
         if ("APPROVED".equals(targetDecision)) {
             User checker = accessService.getUser(username);
             if (appReq.getRecommendedAmount().compareTo(new BigDecimal("500000.00")) > 0
-                    && !accessService.hasAnyRole(checker, RoleName.ADMIN, RoleName.BANK_MANAGER)) {
-                throw new AccessDeniedException("High-value loans (> ₹5,00,000) require Admin or Bank Manager final authorization");
+                    && !accessService.hasAnyRole(checker, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER)) {
+                throw new AccessDeniedException("High-value loans (> ₹5,00,000) require Admin or Branch Manager final authorization");
             }
             loan.setAmount(appReq.getRecommendedAmount());
             loan.setInterestRate(appReq.getRecommendedInterestRate());

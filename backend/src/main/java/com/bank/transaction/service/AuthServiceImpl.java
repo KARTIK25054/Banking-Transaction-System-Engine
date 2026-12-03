@@ -12,8 +12,10 @@ import com.bank.transaction.model.Permission;
 import com.bank.transaction.model.Role;
 import com.bank.transaction.model.RoleName;
 import com.bank.transaction.model.User;
+import com.bank.transaction.repository.BranchManagerProfileRepository;
 import com.bank.transaction.repository.CustomerRepository;
 import com.bank.transaction.repository.LoanOfficerProfileRepository;
+import com.bank.transaction.repository.RiskAnalystProfileRepository;
 import com.bank.transaction.repository.RoleRepository;
 import com.bank.transaction.repository.TellerProfileRepository;
 import com.bank.transaction.repository.UserRepository;
@@ -50,6 +52,8 @@ public class AuthServiceImpl implements AuthService {
     private final SecurityEventService securityEventService;
     private final TellerProfileRepository tellerProfileRepository;
     private final LoanOfficerProfileRepository loanOfficerProfileRepository;
+    private final BranchManagerProfileRepository branchManagerProfileRepository;
+    private final RiskAnalystProfileRepository riskAnalystProfileRepository;
 
     public AuthServiceImpl(AuthenticationManager authenticationManager,
                            UserRepository userRepository,
@@ -60,7 +64,9 @@ public class AuthServiceImpl implements AuthService {
                            AdaptiveMfaService adaptiveMfaService,
                            SecurityEventService securityEventService,
                            TellerProfileRepository tellerProfileRepository,
-                           LoanOfficerProfileRepository loanOfficerProfileRepository) {
+                           LoanOfficerProfileRepository loanOfficerProfileRepository,
+                           BranchManagerProfileRepository branchManagerProfileRepository,
+                           RiskAnalystProfileRepository riskAnalystProfileRepository) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -71,6 +77,8 @@ public class AuthServiceImpl implements AuthService {
         this.securityEventService = securityEventService;
         this.tellerProfileRepository = tellerProfileRepository;
         this.loanOfficerProfileRepository = loanOfficerProfileRepository;
+        this.branchManagerProfileRepository = branchManagerProfileRepository;
+        this.riskAnalystProfileRepository = riskAnalystProfileRepository;
     }
 
     @Override
@@ -137,6 +145,24 @@ public class AuthServiceImpl implements AuthService {
             response.setBranchCode(lp.getBranch().getBranchCode());
             response.setBranchName(lp.getBranch().getBranchName());
             response.setShiftStatus(lp.getShiftStatus());
+        });
+        branchManagerProfileRepository.findByUsernameWithDetails(user.getUsername()).ifPresent(bm -> {
+            response.setEmployeeId(bm.getEmployeeId());
+            response.setManagerId(bm.getManagerId());
+            response.setDepartment(bm.getDepartment());
+            response.setBranchCode(bm.getBranch().getBranchCode());
+            response.setBranchName(bm.getBranch().getBranchName());
+            response.setShiftStatus(bm.getShiftStatus());
+            response.setDelegatedTxnLimit(bm.getDelegatedTxnLimit());
+            response.setDelegatedLoanLimit(bm.getDelegatedLoanLimit());
+        });
+        riskAnalystProfileRepository.findByUsernameWithDetails(user.getUsername()).ifPresent(ra -> {
+            response.setEmployeeId(ra.getEmployeeId());
+            response.setAnalystId(ra.getAnalystId());
+            response.setDepartment(ra.getDepartment());
+            response.setBranchCode(ra.getBranch().getBranchCode());
+            response.setBranchName(ra.getBranch().getBranchName());
+            response.setShiftStatus(ra.getShiftStatus());
         });
         return response;
     }
@@ -274,6 +300,26 @@ public class AuthServiceImpl implements AuthService {
             response.setBranchCode(lp.getBranch().getBranchCode());
             response.setBranchName(lp.getBranch().getBranchName());
             response.setShiftStatus(lp.getShiftStatus());
+        });
+
+        branchManagerProfileRepository.findByUsernameWithDetails(user.getUsername()).ifPresent(bm -> {
+            response.setEmployeeId(bm.getEmployeeId());
+            response.setManagerId(bm.getManagerId());
+            response.setDepartment(bm.getDepartment());
+            response.setBranchCode(bm.getBranch().getBranchCode());
+            response.setBranchName(bm.getBranch().getBranchName());
+            response.setShiftStatus(bm.getShiftStatus());
+            response.setDelegatedTxnLimit(bm.getDelegatedTxnLimit());
+            response.setDelegatedLoanLimit(bm.getDelegatedLoanLimit());
+        });
+
+        riskAnalystProfileRepository.findByUsernameWithDetails(user.getUsername()).ifPresent(ra -> {
+            response.setEmployeeId(ra.getEmployeeId());
+            response.setAnalystId(ra.getAnalystId());
+            response.setDepartment(ra.getDepartment());
+            response.setBranchCode(ra.getBranch().getBranchCode());
+            response.setBranchName(ra.getBranch().getBranchName());
+            response.setShiftStatus(ra.getShiftStatus());
         });
 
         return response;

@@ -5,6 +5,7 @@ export type UserRole =
   | 'RISK_ANALYST'
   | 'LOAN_OFFICER'
   | 'BANK_MANAGER'
+  | 'BRANCH_MANAGER'
   | 'AUDITOR';
 
 export interface User {
@@ -18,11 +19,15 @@ export interface User {
   employeeId?: string;
   tellerId?: string;
   officerId?: string;
+  managerId?: string;
+  analystId?: string;
   department?: string;
   branchCode?: string;
   branchName?: string;
   drawerCode?: string;
   shiftStatus?: string;
+  delegatedTxnLimit?: number;
+  delegatedLoanLimit?: number;
 }
 
 export interface AuthResponseData {
@@ -38,11 +43,15 @@ export interface AuthResponseData {
   employeeId?: string;
   tellerId?: string;
   officerId?: string;
+  managerId?: string;
+  analystId?: string;
   department?: string;
   branchCode?: string;
   branchName?: string;
   drawerCode?: string;
   shiftStatus?: string;
+  delegatedTxnLimit?: number;
+  delegatedLoanLimit?: number;
   mfaRequired?: boolean;
   mfaPendingToken?: string;
   challengeId?: string;
@@ -866,4 +875,196 @@ export interface LoanPortfolioData {
     disbursedAmount: number;
     collectedAmount: number;
   }[];
+}
+
+export interface BranchManagerProfileData {
+  username: string;
+  email: string;
+  employeeId: string;
+  managerId: string;
+  branchCode: string;
+  branchName: string;
+  city: string;
+  ifscCode: string;
+  department: string;
+  employmentStatus: string;
+  shiftStatus: string;
+  delegatedTxnLimit: number;
+  delegatedLoanLimit: number;
+  roles: string[];
+  permissions: string[];
+}
+
+export interface BranchSummaryData {
+  id: number;
+  branchCode: string;
+  branchName: string;
+  city: string;
+  ifscCode: string;
+  status: string;
+  operatingHours: string;
+  operationalStatus: string;
+  vaultCashBalance: number;
+  dailyCashLimit: number;
+  highValueTxnThreshold: number;
+  delegatedLoanApprovalLimit: number;
+}
+
+export interface BranchAuditLogItem {
+  auditId: string;
+  branchCode: string;
+  actorUsername: string;
+  actorRole: string;
+  actionType: string;
+  entityType: string;
+  entityRef?: string;
+  outcome: string;
+  reason?: string;
+  details?: string;
+  createdAt: string;
+}
+
+export interface BranchEmployeeItem {
+  username: string;
+  email: string;
+  employeeId: string;
+  staffCode: string;
+  role: string;
+  department: string;
+  branchCode: string;
+  employmentStatus: string;
+  shiftStatus: string;
+  drawerCode?: string;
+  currentDrawerBalance?: number;
+  activeWorkloadCount: number;
+  transactionsProcessed: number;
+  volumeHandled: number;
+  loansManaged: number;
+  lastActivityAt?: string;
+}
+
+export interface BranchApprovalItem {
+  approvalRef: string;
+  sourceQueue: string;
+  requestType: string;
+  initiatedBy: string;
+  customerNumber?: string;
+  accountNumber?: string;
+  branchCode: string;
+  amount?: number;
+  riskLevel: string;
+  status: string;
+  submittedNotes?: string;
+  supportingDocRef?: string;
+  reviewedBy?: string;
+  decisionReason?: string;
+  escalatedTo?: string;
+  selfSubmitted: boolean;
+  exceedsDelegatedLimit: boolean;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
+export interface BranchDashboardData {
+  branchInfo: BranchSummaryData;
+  managerProfile: BranchManagerProfileData;
+  totalBranchCustomers: number;
+  totalActiveAccounts: number;
+  totalBranchDeposits: number;
+  totalBranchWithdrawals: number;
+  totalTransactionsToday: number;
+  totalActiveLoans: number;
+  pendingLoanApplications: number;
+  pendingApprovals: number;
+  totalBranchEmployees: number;
+  branchCashPosition: number;
+  kycPendingCount: number;
+  openComplaintsCount: number;
+  openFraudAlertsCount: number;
+  overdueLoansCount: number;
+  dailyTransactionVolumeChart: any[];
+  monthlyDepositsVsWithdrawalsChart: any[];
+  loanPortfolioDistributionChart: any[];
+  customerGrowthChart: any[];
+  transactionTypeDistributionChart: any[];
+  employeePerformanceChart: any[];
+  loanRepaymentOverdueChart: any[];
+  branchCashPositionTrendChart: any[];
+  recentTransactions: any[];
+  pendingApprovalQueue: BranchApprovalItem[];
+  latestFraudAlerts: any[];
+  branchEmployees: BranchEmployeeItem[];
+  tellerCashPositions: any[];
+  loanApplicationsAwaitingReview: any[];
+  complaintsRequiringAttention: any[];
+  cashReconciliationStatuses: any[];
+}
+
+export interface RiskAnalystProfileData {
+  username: string;
+  email: string;
+  employeeId: string;
+  analystId: string;
+  branchCode: string;
+  branchName: string;
+  department: string;
+  crossBranchScope: boolean;
+  employmentStatus: string;
+  shiftStatus: string;
+  roles: string[];
+  permissions: string[];
+}
+
+export interface RiskDashboardData {
+  branchCode: string;
+  branchName: string;
+  lastRefreshedAt: string;
+  refreshIntervalSeconds: number;
+  totalTransactionsMonitored: number;
+  suspiciousTransactions: number;
+  criticalRiskAlerts: number;
+  highRiskCustomers: number;
+  openInvestigations: number;
+  pendingRiskReviews: number;
+  escalatedCases: number;
+  resolvedCases: number;
+  suspiciousDelta: number;
+  resolvedDelta: number;
+  riskLevelDistribution: Array<{ level: string; count: number }>;
+  suspiciousTransactionsOverTime: Array<{ period: string; alerts: number }>;
+  transactionRiskCategories: Array<{ category: string; count: number }>;
+  customerRiskDistribution: Array<{ level: string; count: number }>;
+  investigationStatusBreakdown: Array<{ status: string; count: number }>;
+  monthlyRiskTrend: Array<{
+    month: string;
+    alertsGenerated: number;
+    confirmedSuspicious: number;
+    falsePositives: number;
+    resolvedCases: number;
+  }>;
+  recentRiskAlerts: any[];
+  investigationQueue: any[];
+  liveMonitoredTransactions: any[];
+  suspiciousLoginAttempts: any[];
+}
+
+export interface RiskCaseItem {
+  caseId: string;
+  title: string;
+  customerNumber?: string;
+  maskedAccount?: string;
+  branchCode?: string;
+  linkedTransactionId?: string;
+  linkedAlertId?: number;
+  riskCategory: string;
+  severity: string;
+  assignedAnalyst?: string;
+  status: string;
+  findings?: string;
+  recommendedAction?: string;
+  createdBy: string;
+  deadlineAt?: string;
+  closedAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }

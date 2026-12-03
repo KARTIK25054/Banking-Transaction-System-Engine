@@ -49,7 +49,7 @@ public class LoanAccessService {
 
     private LoanOfficerProfile buildSupervisorFallbackProfile(String username) {
         User user = getUser(username);
-        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.AUDITOR)) {
+        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.AUDITOR)) {
             Branch defaultBranch = branchRepository.findByBranchCode("BR001")
                     .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
             LoanOfficerProfile p = new LoanOfficerProfile();
@@ -111,7 +111,7 @@ public class LoanAccessService {
         assertBranchAccess(username, branch);
 
         User user = getUser(username);
-        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.AUDITOR)) {
+        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.AUDITOR)) {
             return;
         }
         if (loan.getAssignedOfficer() != null && !loan.getAssignedOfficer().isBlank()

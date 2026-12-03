@@ -44,7 +44,7 @@ public class TellerAccessService {
 
     private TellerProfile buildFallbackAdminProfileIfAuthorized(String username) {
         User user = getUser(username);
-        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.AUDITOR, RoleName.RISK_ANALYST)) {
+        if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.AUDITOR, RoleName.RISK_ANALYST)) {
             Branch defaultBranch = branchRepository.findByBranchCode("BR001")
                     .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
             TellerProfile virtual = new TellerProfile();

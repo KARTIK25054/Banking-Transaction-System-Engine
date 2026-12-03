@@ -15,11 +15,15 @@ public class UserProfileResponse {
     private String employeeId;
     private String tellerId;
     private String officerId;
+    private String managerId;
+    private String analystId;
     private String department;
     private String branchCode;
     private String branchName;
     private String drawerCode;
     private String shiftStatus;
+    private java.math.BigDecimal delegatedTxnLimit;
+    private java.math.BigDecimal delegatedLoanLimit;
 
     public UserProfileResponse() {}
 
@@ -87,6 +91,10 @@ public class UserProfileResponse {
     public void setTellerId(String tellerId) { this.tellerId = tellerId; }
     public String getOfficerId() { return officerId; }
     public void setOfficerId(String officerId) { this.officerId = officerId; }
+    public String getManagerId() { return managerId; }
+    public void setManagerId(String managerId) { this.managerId = managerId; }
+    public String getAnalystId() { return analystId; }
+    public void setAnalystId(String analystId) { this.analystId = analystId; }
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
     public String getBranchCode() { return branchCode; }
@@ -97,4 +105,8 @@ public class UserProfileResponse {
     public void setDrawerCode(String drawerCode) { this.drawerCode = drawerCode; }
     public String getShiftStatus() { return shiftStatus; }
     public void setShiftStatus(String shiftStatus) { this.shiftStatus = shiftStatus; }
+    public java.math.BigDecimal getDelegatedTxnLimit() { return delegatedTxnLimit; }
+    public void setDelegatedTxnLimit(java.math.BigDecimal delegatedTxnLimit) { this.delegatedTxnLimit = delegatedTxnLimit; }
+    public java.math.BigDecimal getDelegatedLoanLimit() { return delegatedLoanLimit; }
+    public void setDelegatedLoanLimit(java.math.BigDecimal delegatedLoanLimit) { this.delegatedLoanLimit = delegatedLoanLimit; }
 }

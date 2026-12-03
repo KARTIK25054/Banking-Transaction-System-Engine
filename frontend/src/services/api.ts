@@ -767,3 +767,292 @@ export const loanOfficerApi = {
     return res.data;
   },
 };
+
+export const branchManagerApi = {
+  getProfile: async () => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchManagerProfileData>>('/api/branch-manager/profile');
+    return res.data.data;
+  },
+  getDashboard: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchDashboardData>>('/api/branch-manager/dashboard', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  getBranchDetails: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchSummaryData>>('/api/branch-manager/branch', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  updateBranchConfig: async (payload: { operatingHours: string; operationalStatus: string; dailyCashLimit?: number; highValueTxnThreshold?: number; reason: string }, branchCode?: string) => {
+    const res = await apiClient.put<ApiResponse<import('../types').BranchSummaryData>>('/api/branch-manager/branch', payload, { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  listAuthorizedBranches: async () => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchSummaryData[]>>('/api/branch-manager/branches');
+    return res.data.data;
+  },
+  getEmployees: async (params?: { branchCode?: string; role?: string; status?: string }) => {
+    const res = await apiClient.get<ApiResponse<{ employees: import('../types').BranchEmployeeItem[]; assignments: any[] }>>('/api/branch-manager/employees', { params });
+    return res.data.data;
+  },
+  assignEmployeeTask: async (payload: { employeeUsername: string; targetType: string; targetRef: string; priority?: string; notes: string }) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/branch-manager/employees/assign', payload);
+    return res.data.data;
+  },
+  requestSuspension: async (targetUsername: string, reason: string) => {
+    const res = await apiClient.post<ApiResponse<import('../types').BranchApprovalItem>>(`/api/branch-manager/employees/${targetUsername}/suspension-request`, { reason, actionType: 'EMPLOYEE_SUSPENSION' });
+    return res.data.data;
+  },
+  searchCustomers: async (params?: { branchCode?: string; kycStatus?: string; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/branch-manager/customers', { params });
+    return res.data.data;
+  },
+  reviewCustomerKyc: async (customerNumber: string, status: string, reason: string) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/branch-manager/customers/${customerNumber}/kyc`, { status, reason });
+    return res.data.data;
+  },
+  searchAccounts: async (params?: { branchCode?: string; status?: string; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/branch-manager/accounts', { params });
+    return res.data.data;
+  },
+  getAccountDetail: async (accountNumber: string) => {
+    const res = await apiClient.get<ApiResponse<any>>(`/api/branch-manager/accounts/${accountNumber}`);
+    return res.data.data;
+  },
+  submitAccountControlRequest: async (accountNumber: string, status: string, reason: string) => {
+    const res = await apiClient.post<ApiResponse<import('../types').BranchApprovalItem>>(`/api/branch-manager/accounts/${accountNumber}/control-request`, { status, reason });
+    return res.data.data;
+  },
+  searchTransactions: async (params?: { branchCode?: string; type?: string; status?: string; highValueOnly?: boolean; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/branch-manager/transactions', { params });
+    return res.data.data;
+  },
+  getTransactionDetail: async (transactionId: string) => {
+    const res = await apiClient.get<ApiResponse<any>>(`/api/branch-manager/transactions/${transactionId}`);
+    return res.data.data;
+  },
+  escalateTransaction: async (transactionId: string, notes: string, priority = 'HIGH') => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/branch-manager/transactions/${transactionId}/escalate`, { notes, priority, actionType: 'ESCALATE' });
+    return res.data.data;
+  },
+  getCashOperations: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<{ vaultCashBalance: number; dailyCashLimit: number; drawers: any[]; reconciliations: any[] }>>('/api/branch-manager/cash', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  reviewReconciliation: async (reconciliationId: string, decision: string, reason: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/branch-manager/cash/reconciliations/${reconciliationId}/review`, { decision, reason });
+    return res.data.data;
+  },
+  searchLoans: async (params?: { branchCode?: string; status?: string; category?: string; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/branch-manager/loans', { params });
+    return res.data.data;
+  },
+  decideLoan: async (loanId: string, decision: string, reason: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/branch-manager/loans/${loanId}/decision`, { decision, reason });
+    return res.data.data;
+  },
+  listApprovals: async (params?: { branchCode?: string; status?: string; type?: string }) => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchApprovalItem[]>>('/api/branch-manager/approvals', { params });
+    return res.data.data;
+  },
+  createApprovalRequest: async (payload: { requestType: string; targetEntityType: string; targetEntityRef: string; customerNumber?: string; accountNumber?: string; amount?: number; riskLevel?: string; notes: string }) => {
+    const res = await apiClient.post<ApiResponse<import('../types').BranchApprovalItem>>('/api/branch-manager/approvals', payload);
+    return res.data.data;
+  },
+  decideApproval: async (sourceQueue: string, approvalRef: string, decision: string, reason: string, escalateTo?: string) => {
+    const res = await apiClient.post<ApiResponse<import('../types').BranchApprovalItem>>(`/api/branch-manager/approvals/${sourceQueue}/${approvalRef}/decision`, { decision, reason, escalateTo });
+    return res.data.data;
+  },
+  getRiskOverview: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<{ alerts: any[]; frozenAccounts: any[]; escalations: any[] }>>('/api/branch-manager/risk', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  escalateFraudAlert: async (alertId: number, actionType: 'ACKNOWLEDGE' | 'ESCALATE', notes: string, priority = 'HIGH') => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/branch-manager/fraud-alerts/${alertId}/escalate`, { actionType, notes, priority });
+    return res.data.data;
+  },
+  getServiceOverview: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<{ complaints: any[]; serviceRequests: any[] }>>('/api/branch-manager/service', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  updateComplaint: async (complaintId: string, status: string, reason: string, assignedTo?: string) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/branch-manager/complaints/${complaintId}`, { status, reason, assignedTo });
+    return res.data.data;
+  },
+  getReport: async (params?: { branchCode?: string; reportType?: string; fromDate?: string; toDate?: string }) => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/branch-manager/reports', { params });
+    return res.data.data;
+  },
+  exportReportCsv: async (params?: { branchCode?: string; fromDate?: string; toDate?: string }) => {
+    const res = await apiClient.get<string>('/api/branch-manager/reports/export/csv', { params, responseType: 'text' as any });
+    return res.data;
+  },
+  getCompliance: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/branch-manager/compliance', { params: branchCode ? { branchCode } : undefined });
+    return res.data.data;
+  },
+  getAuditLogs: async (page = 0, size = 25, branchCode?: string) => {
+    const params: any = { page, size };
+    if (branchCode) params.branchCode = branchCode;
+    const res = await apiClient.get<ApiResponse<{ content: import('../types').BranchAuditLogItem[]; totalElements: number }>>('/api/branch-manager/audit-logs', { params });
+    return res.data.data;
+  },
+};
+
+export const riskAnalystApi = {
+  getProfile: async () => {
+    const res = await apiClient.get<ApiResponse<import('../types').RiskAnalystProfileData>>('/api/risk-analyst/profile');
+    return res.data.data;
+  },
+  getScope: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<import('../types').BranchSummaryData[]>>('/api/risk-analyst/scope', {
+      params: branchCode ? { branchCode } : undefined,
+    });
+    return res.data.data;
+  },
+  getDashboard: async (branchCode?: string, period = 'DAILY') => {
+    const res = await apiClient.get<ApiResponse<import('../types').RiskDashboardData>>('/api/risk-analyst/dashboard', {
+      params: { ...(branchCode ? { branchCode } : {}), period },
+    });
+    return res.data.data;
+  },
+  searchTransactions: async (params?: {
+    branchCode?: string;
+    type?: string;
+    status?: string;
+    riskLevel?: string;
+    minAmount?: number;
+    q?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/risk-analyst/transactions', { params });
+    return res.data.data;
+  },
+  getTransactionDetail: async (transactionId: string) => {
+    const res = await apiClient.get<ApiResponse<any>>(`/api/risk-analyst/transactions/${transactionId}`);
+    return res.data.data;
+  },
+  reviewTransaction: async (transactionId: string, payload: { action: string; category?: string; severity?: string; reason: string }) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/transactions/${transactionId}/review`, payload);
+    return res.data.data;
+  },
+  searchAlerts: async (params?: { branchCode?: string; status?: string; level?: string; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/risk-analyst/alerts', { params });
+    return res.data.data;
+  },
+  actionAlert: async (
+    alertId: number,
+    payload: { status: string; assignedAnalyst?: string; linkedAlertIds?: string; recommendedAction?: string; reason: string }
+  ) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/alerts/${alertId}/action`, payload);
+    return res.data.data;
+  },
+  getAccounts: async (branchCode?: string, filter?: string) => {
+    const res = await apiClient.get<ApiResponse<any[]>>('/api/risk-analyst/accounts', {
+      params: { ...(branchCode ? { branchCode } : {}), ...(filter ? { filter } : {}) },
+    });
+    return res.data.data;
+  },
+  recommendAccountRestriction: async (
+    accountNumber: string,
+    payload: { actionType: 'FREEZE' | 'LIMIT_REDUCTION'; riskLevel: string; reason: string }
+  ) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/accounts/${accountNumber}/restriction-request`, payload);
+    return res.data.data;
+  },
+  getCustomers: async (params?: { branchCode?: string; riskLevel?: string; q?: string }) => {
+    const res = await apiClient.get<ApiResponse<any[]>>('/api/risk-analyst/customers', { params });
+    return res.data.data;
+  },
+  assessCustomerRisk: async (customerNumber: string, remark?: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/customers/${customerNumber}/assess`, { remark });
+    return res.data.data;
+  },
+  searchCases: async (params?: { branchCode?: string; status?: string; severity?: string; mineOnly?: boolean; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: import('../types').RiskCaseItem[]; totalElements: number }>>('/api/risk-analyst/cases', { params });
+    return res.data.data;
+  },
+  createCase: async (payload: {
+    title: string;
+    customerNumber?: string;
+    accountNumber?: string;
+    transactionId?: string;
+    linkedAlertId?: number;
+    riskCategory: string;
+    severity: string;
+    assignedAnalyst?: string;
+    initialFindings?: string;
+  }) => {
+    const res = await apiClient.post<ApiResponse<import('../types').RiskCaseItem>>('/api/risk-analyst/cases', payload);
+    return res.data.data;
+  },
+  getCaseWorkspace: async (caseId: string) => {
+    const res = await apiClient.get<ApiResponse<any>>(`/api/risk-analyst/cases/${caseId}`);
+    return res.data.data;
+  },
+  transitionCase: async (
+    caseId: string,
+    payload: { status: string; assignedAnalyst?: string; findings?: string; recommendedAction?: string; escalateTo?: string; reason: string }
+  ) => {
+    const res = await apiClient.post<ApiResponse<import('../types').RiskCaseItem>>(`/api/risk-analyst/cases/${caseId}/transition`, payload);
+    return res.data.data;
+  },
+  addCaseNote: async (caseId: string, content: string, noteType = 'NOTE') => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/cases/${caseId}/notes`, { content, noteType });
+    return res.data.data;
+  },
+  uploadCaseEvidence: async (caseId: string, file: File, description: string) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await apiClient.post<ApiResponse<any>>(
+      `/api/risk-analyst/cases/${caseId}/evidence?description=${encodeURIComponent(description)}`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    );
+    return res.data.data;
+  },
+  downloadEvidenceBlob: async (evidenceId: string) => {
+    const res = await apiClient.get(`/api/risk-analyst/evidence/${evidenceId}/download`, { responseType: 'blob' });
+    return res.data as Blob;
+  },
+  getLoans: async (branchCode?: string, filterRisk?: string) => {
+    const res = await apiClient.get<ApiResponse<any[]>>('/api/risk-analyst/loans', {
+      params: { ...(branchCode ? { branchCode } : {}), ...(filterRisk ? { filterRisk } : {}) },
+    });
+    return res.data.data;
+  },
+  escalateLoan: async (loanId: string, reason: string, assignedTo = 'CREDIT_UNDERWRITING') => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/loans/${loanId}/escalate`, { reason, assignedTo });
+    return res.data.data;
+  },
+  getRules: async (branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<{ rules: any[]; changeRequests: any[]; canApproveRuleChanges: boolean }>>('/api/risk-analyst/rules', {
+      params: branchCode ? { branchCode } : undefined,
+    });
+    return res.data.data;
+  },
+  proposeRuleChange: async (ruleId: number, payload: { proposedThreshold: string; proposedEnabled: boolean; justification: string }) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/rules/${ruleId}/change-request`, payload);
+    return res.data.data;
+  },
+  decideRuleChange: async (requestRef: string, decision: 'APPROVED' | 'REJECTED', reviewNotes: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/risk-analyst/rule-change-requests/${requestRef}/decision`, {
+      decision,
+      reviewNotes,
+    });
+    return res.data.data;
+  },
+  getReport: async (params?: { branchCode?: string; type?: string; fromDate?: string; toDate?: string }) => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/risk-analyst/reports', { params });
+    return res.data.data;
+  },
+  exportReportCsv: async (params?: { branchCode?: string; fromDate?: string; toDate?: string }) => {
+    const res = await apiClient.get<string>('/api/risk-analyst/reports/export', { params, responseType: 'text' as any });
+    return res.data;
+  },
+  getAuditLogs: async (page = 0, size = 25, branchCode?: string) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/risk-analyst/audit-logs', {
+      params: { page, size, ...(branchCode ? { branchCode } : {}) },
+    });
+    return res.data.data;
+  },
+};

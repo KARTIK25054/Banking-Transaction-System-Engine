@@ -7,5 +7,6 @@ public enum RoleName {
     RISK_ANALYST,
     LOAN_OFFICER,
     BANK_MANAGER,
+    BRANCH_MANAGER,
     AUDITOR
 }
