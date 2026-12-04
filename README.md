@@ -281,12 +281,3 @@ Flyway migration `V9__teller_module_schema.sql` adds fine-grained authority RBAC
 * **Branch Isolation:** Staff assigned to `BR001` are blocked with HTTP `403` from querying or transacting on `BR002` customer records and accounts.
 
 For full architectural designs and Mermaid diagrams, consult [ARCHITECTURE.md](file:///C:/Users/kfork/.gemini/antigravity/scratch/banking-transaction-system/ARCHITECTURE.md).
-
----
-
-## Author & Project Metadata
-
-* **Author:** Kartik Pal (`kartik-2502`)
-* **Email:** kartikpal2502@gmail.com
-* **Project:** Final-Year B.Tech Capstone Project — High-Concurrency Banking Transaction Processing System
-* **Repository:** [https://github.com/kartik-2502/Banking-Transaction-System-Engine](https://github.com/kartik-2502/Banking-Transaction-System-Engine)
