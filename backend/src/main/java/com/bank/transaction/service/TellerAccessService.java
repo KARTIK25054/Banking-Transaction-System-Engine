@@ -61,7 +61,7 @@ public class TellerAccessService {
     }
 
     public boolean hasRole(User user, RoleName roleName) {
-        return user.getRoles().stream().anyMatch(r -> r.getName() == roleName);
+        return user.getRoles().stream().anyMatch(r -> r.hasName(roleName));
     }
 
     public boolean hasAnyRole(User user, RoleName... roles) {
@@ -125,7 +125,7 @@ public class TellerAccessService {
         res.setEmploymentStatus(profile.getEmploymentStatus());
         res.setShiftStatus(profile.getShiftStatus());
         res.setMaxCashLimit(profile.getMaxCashLimit());
-        res.setRoles(user.getRoles().stream().map(r -> r.getName().name()).collect(Collectors.toList()));
+        res.setRoles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()));
         res.setPermissions(user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)

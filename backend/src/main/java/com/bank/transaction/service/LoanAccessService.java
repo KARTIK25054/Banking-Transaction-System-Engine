@@ -67,7 +67,7 @@ public class LoanAccessService {
     }
 
     public boolean hasRole(User user, RoleName roleName) {
-        return user.getRoles().stream().anyMatch(r -> r.getName() == roleName);
+        return user.getRoles().stream().anyMatch(r -> r.hasName(roleName));
     }
 
     public boolean hasAnyRole(User user, RoleName... roles) {
@@ -144,7 +144,7 @@ public class LoanAccessService {
         dto.setShiftStatus(p.getShiftStatus());
         dto.setDelegatedApprovalLimit(p.getDelegatedApprovalLimit());
         dto.setAssignedApplicationsCount(assignedCount);
-        dto.setRoles(user.getRoles().stream().map(r -> r.getName().name()).collect(Collectors.toList()));
+        dto.setRoles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()));
         List<String> perms = user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)

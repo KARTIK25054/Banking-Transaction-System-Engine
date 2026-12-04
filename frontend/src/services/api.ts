@@ -1056,3 +1056,171 @@ export const riskAnalystApi = {
     return res.data.data;
   },
 };
+
+export const systemAdminApi = {
+  getProfile: async () => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/system-admin/profile');
+    return res.data.data;
+  },
+  reauthenticate: async (password: string, challengeId?: string) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/reauthenticate', { password, challengeId });
+    return res.data.data;
+  },
+  getDashboard: async () => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/system-admin/dashboard');
+    return res.data.data;
+  },
+  getMonitoring: async () => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/system-admin/monitoring');
+    return res.data.data;
+  },
+  getReport: async (type = 'SYSTEM_USAGE') => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/system-admin/reports', { params: { type } });
+    return res.data.data;
+  },
+  searchUsers: async (params?: { q?: string; role?: string; status?: string; verificationStatus?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/system-admin/users', { params });
+    return res.data.data;
+  },
+  getUserDetail: async (username: string) => {
+    const res = await apiClient.get<ApiResponse<any>>(`/api/system-admin/users/${username}`);
+    return res.data.data;
+  },
+  createUser: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/users', payload);
+    return res.data.data;
+  },
+  updateUser: async (username: string, payload: { email?: string; verificationStatus?: string; reason?: string }) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/users/${username}`, payload);
+    return res.data.data;
+  },
+  changeUserStatus: async (username: string, payload: { action: string; reason: string; reauthPassword?: string; challengeId?: string }) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/users/${username}/status`, payload);
+    return res.data.data;
+  },
+  getRolesMatrix: async () => {
+    const res = await apiClient.get<ApiResponse<{ roles: any[]; permissions: any[]; privilegedRequests: any[] }>>('/api/system-admin/roles/matrix');
+    return res.data.data;
+  },
+  createCustomRole: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/roles', payload);
+    return res.data.data;
+  },
+  updateRolePermissions: async (roleName: string, payload: any) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/roles/${roleName}/permissions`, payload);
+    return res.data.data;
+  },
+  assignOrRevokeRole: async (username: string, payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/users/${username}/roles`, payload);
+    return res.data.data;
+  },
+  decidePrivilegedRequest: async (requestRef: string, payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/privileged-requests/${requestRef}/decision`, payload);
+    return res.data.data;
+  },
+  listBranches: async () => {
+    const res = await apiClient.get<ApiResponse<any[]>>('/api/system-admin/branches');
+    return res.data.data;
+  },
+  createBranch: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/branches', payload);
+    return res.data.data;
+  },
+  updateBranch: async (branchCode: string, payload: any) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/branches/${branchCode}`, payload);
+    return res.data.data;
+  },
+  toggleBranchStatus: async (branchCode: string, active: boolean, reason: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/branches/${branchCode}/status`, { active, reason });
+    return res.data.data;
+  },
+  listConfigs: async (category?: string) => {
+    const res = await apiClient.get<ApiResponse<{ configurations: any[]; changeRequests: any[] }>>('/api/system-admin/configs', {
+      params: category ? { category } : undefined,
+    });
+    return res.data.data;
+  },
+  updateConfig: async (configKey: string, payload: { proposedValue: string; reason: string; reauthPassword?: string; challengeId?: string }) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/configs/${configKey}`, payload);
+    return res.data.data;
+  },
+  rollbackConfig: async (configKey: string, payload: { reason: string; reauthPassword?: string; challengeId?: string }) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/configs/${configKey}/rollback`, payload);
+    return res.data.data;
+  },
+  decideConfigChange: async (requestRef: string, payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/config-requests/${requestRef}/decision`, payload);
+    return res.data.data;
+  },
+  getSecurityOverview: async () => {
+    const res = await apiClient.get<ApiResponse<any>>('/api/system-admin/security/overview');
+    return res.data.data;
+  },
+  createIncident: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/security/incidents', payload);
+    return res.data.data;
+  },
+  updateIncident: async (incidentId: string, payload: any) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/security/incidents/${incidentId}`, payload);
+    return res.data.data;
+  },
+  listSessions: async (page = 0, size = 30) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/system-admin/sessions', { params: { page, size } });
+    return res.data.data;
+  },
+  revokeSession: async (sessionId: string, reason: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/sessions/${sessionId}/revoke`, { reason });
+    return res.data.data;
+  },
+  searchAuditLogs: async (params?: { actor?: string; module?: string; actionType?: string; severity?: string; q?: string; page?: number; size?: number }) => {
+    const res = await apiClient.get<ApiResponse<{ content: any[]; totalElements: number }>>('/api/system-admin/audit-logs/search', { params });
+    return res.data.data;
+  },
+  exportAuditCsv: async (module?: string) => {
+    const res = await apiClient.get<string>('/api/system-admin/audit-logs/export', {
+      params: module ? { module } : undefined,
+      responseType: 'text' as any,
+    });
+    return res.data;
+  },
+  listIntegrations: async () => {
+    const res = await apiClient.get<ApiResponse<any[]>>('/api/system-admin/integrations');
+    return res.data.data;
+  },
+  updateIntegration: async (code: string, payload: any) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/integrations/${code}`, payload);
+    return res.data.data;
+  },
+  probeIntegration: async (code: string) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/integrations/${code}/probe`);
+    return res.data.data;
+  },
+  getNotificationsWorkspace: async () => {
+    const res = await apiClient.get<ApiResponse<{ templates: any[]; announcements: any[] }>>('/api/system-admin/notifications');
+    return res.data.data;
+  },
+  updateTemplate: async (templateCode: string, payload: any) => {
+    const res = await apiClient.put<ApiResponse<any>>(`/api/system-admin/notifications/templates/${templateCode}`, payload);
+    return res.data.data;
+  },
+  publishAnnouncement: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/announcements', payload);
+    return res.data.data;
+  },
+  getBackupsWorkspace: async () => {
+    const res = await apiClient.get<ApiResponse<{ backups: any[]; recoveryRequests: any[]; pgDumpConfigured: boolean }>>('/api/system-admin/backups');
+    return res.data.data;
+  },
+  initiateBackup: async (backupType = 'POSTGRES_LOGICAL_DUMP') => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/backups/initiate', { backupType, triggerMode: 'MANUAL' });
+    return res.data.data;
+  },
+  submitRecoveryRequest: async (payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>('/api/system-admin/recovery-requests', payload);
+    return res.data.data;
+  },
+  decideRecoveryRequest: async (requestRef: string, payload: any) => {
+    const res = await apiClient.post<ApiResponse<any>>(`/api/system-admin/recovery-requests/${requestRef}/decision`, payload);
+    return res.data.data;
+  },
+};

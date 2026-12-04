@@ -17,6 +17,7 @@ import com.bank.transaction.repository.CustomerRepository;
 import com.bank.transaction.repository.LoanOfficerProfileRepository;
 import com.bank.transaction.repository.RiskAnalystProfileRepository;
 import com.bank.transaction.repository.RoleRepository;
+import com.bank.transaction.repository.SystemAdminProfileRepository;
 import com.bank.transaction.repository.TellerProfileRepository;
 import com.bank.transaction.repository.UserRepository;
 import com.bank.transaction.security.JwtTokenProvider;
@@ -54,6 +55,8 @@ public class AuthServiceImpl implements AuthService {
     private final LoanOfficerProfileRepository loanOfficerProfileRepository;
     private final BranchManagerProfileRepository branchManagerProfileRepository;
     private final RiskAnalystProfileRepository riskAnalystProfileRepository;
+    private final SystemAdminProfileRepository systemAdminProfileRepository;
+    private final SystemSessionService systemSessionService;
 
     public AuthServiceImpl(AuthenticationManager authenticationManager,
                            UserRepository userRepository,
@@ -66,7 +69,9 @@ public class AuthServiceImpl implements AuthService {
                            TellerProfileRepository tellerProfileRepository,
                            LoanOfficerProfileRepository loanOfficerProfileRepository,
                            BranchManagerProfileRepository branchManagerProfileRepository,
-                           RiskAnalystProfileRepository riskAnalystProfileRepository) {
+                           RiskAnalystProfileRepository riskAnalystProfileRepository,
+                           SystemAdminProfileRepository systemAdminProfileRepository,
+                           SystemSessionService systemSessionService) {
         this.authenticationManager = authenticationManager;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -79,6 +84,8 @@ public class AuthServiceImpl implements AuthService {
         this.loanOfficerProfileRepository = loanOfficerProfileRepository;
         this.branchManagerProfileRepository = branchManagerProfileRepository;
         this.riskAnalystProfileRepository = riskAnalystProfileRepository;
+        this.systemAdminProfileRepository = systemAdminProfileRepository;
+        this.systemSessionService = systemSessionService;
     }
 
     @Override
@@ -164,6 +171,18 @@ public class AuthServiceImpl implements AuthService {
             response.setBranchName(ra.getBranch().getBranchName());
             response.setShiftStatus(ra.getShiftStatus());
         });
+        systemAdminProfileRepository.findByUsernameWithUser(user.getUsername()).ifPresent(sa -> {
+            response.setEmployeeId(sa.getEmployeeId());
+            response.setSystemAdminId(sa.getAdminId());
+            response.setAdminTier(sa.getAdminTier());
+            response.setDepartment(sa.getDepartment());
+            response.setShiftStatus(sa.getShiftStatus());
+        });
+        if (!response.isMfaRequired() && response.getAccessToken() != null) {
+            String sid = tokenProvider.getSessionIdFromToken(response.getAccessToken());
+            systemSessionService.registerSession(sid, user, clientContext.getIpAddress(),
+                    clientContext.getUserAgent(), response.getDeviceId(), response.getExpiresInMs());
+        }
         return response;
     }
 
@@ -216,7 +235,7 @@ public class AuthServiceImpl implements AuthService {
             customerRepository.save(customer);
         }
 
-        List<String> roles = List.of("ROLE_" + role.getName().name());
+        List<String> roles = List.of("ROLE_" + role.getName());
         String accessToken = tokenProvider.generateAccessToken(savedUser.getUsername(), roles);
         String refreshToken = tokenProvider.generateRefreshToken(savedUser.getUsername());
 
@@ -243,7 +262,7 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
         List<String> roles = user.getRoles().stream()
-                .map(r -> "ROLE_" + r.getName().name())
+                .map(r -> "ROLE_" + r.getName())
                 .collect(Collectors.toList());
 
         String newAccessToken = tokenProvider.generateAccessToken(username, roles);
@@ -271,7 +290,7 @@ public class AuthServiceImpl implements AuthService {
         response.setUsername(user.getUsername());
         response.setEmail(user.getEmail());
         response.setEnabled(user.isEnabled());
-        response.setRoles(user.getRoles().stream().map(r -> r.getName().name()).collect(Collectors.toList()));
+        response.setRoles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()));
         response.setPermissions(user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)
@@ -320,6 +339,13 @@ public class AuthServiceImpl implements AuthService {
             response.setBranchCode(ra.getBranch().getBranchCode());
             response.setBranchName(ra.getBranch().getBranchName());
             response.setShiftStatus(ra.getShiftStatus());
+        });
+        systemAdminProfileRepository.findByUsernameWithUser(user.getUsername()).ifPresent(sa -> {
+            response.setEmployeeId(sa.getEmployeeId());
+            response.setSystemAdminId(sa.getAdminId());
+            response.setAdminTier(sa.getAdminTier());
+            response.setDepartment(sa.getDepartment());
+            response.setShiftStatus(sa.getShiftStatus());
         });
 
         return response;

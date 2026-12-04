@@ -236,7 +236,7 @@ public class BranchAnalyticsService {
             User u = tp.getUser();
             if (u == null) continue;
             // Tellers belong to Teller Ops; Manager profiles belong separately
-            boolean isPureManager = u.getRoles().stream().anyMatch(r -> r.getName() == RoleName.BRANCH_MANAGER || r.getName() == RoleName.BANK_MANAGER || r.getName() == RoleName.ADMIN);
+            boolean isPureManager = u.getRoles().stream().anyMatch(r -> r.hasName(RoleName.BRANCH_MANAGER) || r.hasName(RoleName.BANK_MANAGER) || r.hasName(RoleName.ADMIN));
             if (isPureManager) continue;
             BranchEmployeeDto dto = new BranchEmployeeDto();
             dto.setUsername(u.getUsername());
@@ -656,7 +656,7 @@ public class BranchAnalyticsService {
         dto.setShiftStatus(profile.getShiftStatus());
         dto.setDelegatedTxnLimit(profile.getDelegatedTxnLimit());
         dto.setDelegatedLoanLimit(profile.getDelegatedLoanLimit());
-        dto.setRoles(user.getRoles().stream().map(r -> r.getName().name()).sorted().collect(Collectors.toList()));
+        dto.setRoles(user.getRoles().stream().map(Role::getName).sorted().collect(Collectors.toList()));
         dto.setPermissions(user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)

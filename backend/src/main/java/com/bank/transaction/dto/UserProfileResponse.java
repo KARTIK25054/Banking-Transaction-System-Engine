@@ -17,6 +17,8 @@ public class UserProfileResponse {
     private String officerId;
     private String managerId;
     private String analystId;
+    private String systemAdminId;
+    private String adminTier;
     private String department;
     private String branchCode;
     private String branchName;
@@ -95,6 +97,10 @@ public class UserProfileResponse {
     public void setManagerId(String managerId) { this.managerId = managerId; }
     public String getAnalystId() { return analystId; }
     public void setAnalystId(String analystId) { this.analystId = analystId; }
+    public String getSystemAdminId() { return systemAdminId; }
+    public void setSystemAdminId(String systemAdminId) { this.systemAdminId = systemAdminId; }
+    public String getAdminTier() { return adminTier; }
+    public void setAdminTier(String adminTier) { this.adminTier = adminTier; }
     public String getDepartment() { return department; }
     public void setDepartment(String department) { this.department = department; }
     public String getBranchCode() { return branchCode; }

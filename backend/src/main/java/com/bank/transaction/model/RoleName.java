@@ -2,6 +2,7 @@ package com.bank.transaction.model;
 
 public enum RoleName {
     ADMIN,
+    SYSTEM_ADMIN,
     CUSTOMER,
     TELLER,
     RISK_ANALYST,

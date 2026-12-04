@@ -1,5 +1,6 @@
 export type UserRole =
   | 'ADMIN'
+  | 'SYSTEM_ADMIN'
   | 'CUSTOMER'
   | 'TELLER'
   | 'RISK_ANALYST'
@@ -21,6 +22,8 @@ export interface User {
   officerId?: string;
   managerId?: string;
   analystId?: string;
+  systemAdminId?: string;
+  adminTier?: string;
   department?: string;
   branchCode?: string;
   branchName?: string;
@@ -45,6 +48,8 @@ export interface AuthResponseData {
   officerId?: string;
   managerId?: string;
   analystId?: string;
+  systemAdminId?: string;
+  adminTier?: string;
   department?: string;
   branchCode?: string;
   branchName?: string;

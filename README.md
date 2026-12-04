@@ -31,10 +31,10 @@ Designed for high-throughput banking workloads, preserving strict financial inva
 banking-transaction-system/
 ├── backend/                  # Spring Boot 3 Java 17 LTS Service
 │   ├── src/main/java/        # Controllers, services, models, repositories, outbox, fraud
-│   ├── src/main/resources/   # Flyway migrations (V1, V2, V3), application.yml, logback
+│   ├── src/main/resources/   # Flyway migrations (V1-V13), application.yml, logback
 │   └── src/test/java/        # Comprehensive test suite & high-concurrency benchmarks
 ├── frontend/                 # React 18 + TypeScript + Vite Single-Page App
-│   ├── src/pages/            # Customer Portal, Loan Officer Workbench, Admin Compliance
+│   ├── src/pages/            # Customer, Teller, Loan, Branch Manager, Risk, System Admin, Compliance
 │   ├── src/services/         # Complete Axios REST & WebSocket API clients
 │   ├── src/types/            # Domain interfaces and API payload types
 │   └── nginx.conf            # Production Nginx reverse proxy configuration
@@ -67,6 +67,7 @@ The orchestration will automatically provision:
 * **Loan Officer Workbench:** `http://localhost:3000/loans`
 * **Branch Manager Command Center:** `http://localhost:3000/branch-manager`
 * **Risk Analyst Surveillance Center:** `http://localhost:3000/risk-analyst`
+* **System Administration Console:** `http://localhost:3000/system-admin`
 * **Admin & Compliance Dashboard:** `http://localhost:3000/admin`
 * **Security & MFA Center:** `http://localhost:3000/security`
 * **Backend Health & Metrics:** `http://localhost:8080/actuator/health`
@@ -85,6 +86,8 @@ The orchestration will automatically provision:
 | `meera_iyer` | Meera Iyer | `LOAN_OFFICER` (`EMP3042` / `LO302`) | `BR002` Credit Underwriting |
 | `kavya_nair` | Kavya Nair | `RISK_ANALYST` (`EMP4010` / `RA401`) | `BR001` Risk Surveillance |
 | `arjun_rao` | Arjun Rao | `RISK_ANALYST` (`EMP4020` / `RA402`) | `BR002` Risk Surveillance |
+| `nisha_deshmukh` | Nisha Deshmukh | `SYSTEM_ADMIN` (`EMP9001` / `SYSADM01`) | Primary Technical Admin (Zero Financial Auth) |
+| `kabir_sen` | Kabir Sen | `SYSTEM_ADMIN` (`EMP9002` / `SYSADM02`) | Delegated Technical Admin (Zero Financial Auth) |
 | `elena_rostova` | Elena Rostova | `AUDITOR` | Read-Only Audit |
 | `system_administrator` | System Administrator | `ADMIN` | Global |
 
@@ -221,6 +224,24 @@ Results executed against PostgreSQL 18.3 under high multi-threaded saturation:
 | **Risk Analyst** | `GET/POST` | `/api/risk-analyst/loans` | Verification/repayment loan risk indicators & `/{loanId}/escalate` |
 | **Risk Analyst** | `GET/POST` | `/api/risk-analyst/rules` | Read-only risk engine catalog, `/{id}/change-request` proposal & Admin-only `rule-change-requests/{ref}/decision` |
 | **Risk Analyst** | `GET` | `/api/risk-analyst/reports` | Period risk reports, `/reports/export` (masked CSV `****XXXX`) & `/audit-logs` |
+| **System Admin** | `GET` | `/api/system-admin/dashboard` | 8 live operational KPIs, Actuator health, Micrometer telemetry & analytics charts |
+| **System Admin** | `GET/POST/PUT` | `/api/system-admin/users` | Search accounts, inspect masked PII (`/{username}`), create, update & `/status` w/ session revoke |
+| **System Admin** | `GET/POST/PUT` | `/api/system-admin/roles/matrix` | RBAC permission matrix, non-financial custom role creation, assignment & `/privileged-requests/{ref}/decision` |
+| **System Admin** | `GET/POST/PUT` | `/api/system-admin/branches` | Technical branch provisioning, hours/IFSC config & status toggles (no vault/limit authority) |
+| **System Admin** | `GET/PUT/POST` | `/api/system-admin/configs` | Typed settings & feature flags, Maker-Checker `/config-requests/{ref}/decision` & `/rollback` |
+| **System Admin** | `GET/POST/PUT` | `/api/system-admin/security/overview` | Failed/suspicious auth, live JWT `/sessions/{id}/revoke`, `/incidents` lifecycle & `/reauthenticate` |
+| **System Admin** | `GET/POST/PUT` | `/api/system-admin/integrations` | Masked secret registry (`****`), live DB/Actuator `/probe`, `/notifications` & `/announcements` |
+| **System Admin** | `GET/POST` | `/api/system-admin/backups` | Honest `pg_dump`/runtime backup status (`NOT_CONFIGURED` if unconfigured) & dual-control `/recovery-requests` |
+| **System Admin** | `GET` | `/api/system-admin/audit-logs/search` | Immutable `@Immutable` technical audit search & `/audit-logs/export` CSV report |
+
+---
+
+## Enterprise System Administrator Module Architecture (Migration V13)
+
+Flyway migration `V13__system_admin_module_schema.sql` introduces the `SYSTEM_ADMIN` role, **47 granular `SYSTEM_*` permissions**, `roles.is_system_role`/`hierarchy_level`, `users.status`/`verification_status`, `system_admin_profiles` (`nisha_deshmukh` `SYSADM01` Primary Admin, `kabir_sen` `SYSADM02` Delegated Admin), JWT-tracked `user_sessions`, typed `system_configurations`, `configuration_change_requests`, `system_announcements`, `notification_templates`, `integration_configurations`, `security_incidents`, `privileged_access_requests`, `backup_executions`, `recovery_requests`, and immutable `system_audit_logs`.
+
+* **Strict Technical vs. Financial Separation of Duties:** `SYSTEM_ADMIN` is blocked (`403 Forbidden`) from financial postings, balance/limit changes, account freezes, loan approvals/disbursements, teller/branch approvals, fraud alert resolutions, and assigning restricted financial permissions to custom roles.
+* **No Self-Lockout, Last-Admin Guard & Maker-Checker Governance:** Prevents self-suspension, revoking/suspending the last active `SYSTEM_ADMIN`, and self-approving sensitive configuration weakenings, privileged role grants, or DR recovery requests (`PRIMARY_SYSTEM_ADMIN` + step-up `/reauthenticate` required). Live session revocation immediately invalidates active JWT `jti` tokens (`401 Unauthorized`).
 
 ---
 

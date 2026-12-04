@@ -40,13 +40,20 @@ import {
   FileSpreadsheet,
   UserCheck,
   Snowflake,
-  Eye
+  Eye,
+  Server,
+  Globe,
+  Wrench,
+  HardDrive,
+  Users,
+  Shield
 } from 'lucide-react';
 import CustomerPortal from './pages/CustomerPortal';
 import TellerPortal, { TELLER_TABS } from './pages/TellerPortal';
 import LoanOfficerDashboard, { LOAN_OFFICER_TABS } from './pages/LoanOfficerDashboard';
 import BranchManagerDashboard, { BRANCH_MANAGER_TABS } from './pages/BranchManagerDashboard';
 import RiskAnalystDashboard from './pages/RiskAnalystDashboard';
+import SystemAdminDashboard from './pages/SystemAdminDashboard';
 import AdminComplianceDashboard from './pages/AdminComplianceDashboard';
 import LoginPage from './pages/LoginPage';
 import { MfaSecurityCenter } from './components/MfaSecurityCenter';
@@ -101,6 +108,28 @@ const HomeLanding: React.FC = () => {
               </div>
               <div className="mt-6 flex items-center text-xs font-bold text-[#542F11] group-hover:translate-x-1 transition-transform">
                 Open branch portal <ChevronRight className="w-4 h-4 ml-1" />
+              </div>
+            </Link>
+          )}
+
+          {perms.canAccessSystemAdminPortal && (
+            <Link
+              to="/system-admin?tab=overview"
+              className="group p-6 rounded-2xl bg-[#E9D9C0] hover:bg-[#E2CEAF] border border-[#CEB896] hover:border-[#1B130D] transition-all duration-200 shadow-md flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-12 h-12 rounded-xl bg-white/85 border border-[#CEB896] text-[#1B130D] flex items-center justify-center mb-4 group-hover:scale-105 transition-transform shadow-sm">
+                  <Server className="w-6 h-6" />
+                </div>
+                <h2 className="text-lg font-bold text-[#1B130D] group-hover:text-[#542F11] transition-colors">
+                  System Administration Console
+                </h2>
+                <p className="text-sm text-[#3F3124] mt-2 leading-normal font-medium">
+                  Centralized technical control over users, RBAC, security policies, integrations, health monitoring, and audit logs.
+                </p>
+              </div>
+              <div className="mt-6 flex items-center text-xs font-bold text-[#542F11] group-hover:translate-x-1 transition-transform">
+                Open system admin <ChevronRight className="w-4 h-4 ml-1" />
               </div>
             </Link>
           )}
@@ -352,8 +381,21 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
     'Rules, Reports & Audit': false,
   });
 
+  const [openSysAdminGroups, setOpenSysAdminGroups] = useState<Record<string, boolean>>({
+    '1. Dashboard': true,
+    '2. User Management': true,
+    '3. Role & Permission': false,
+    '4. Branch & Config': false,
+    '5. Security & Monitoring': false,
+    '6. Audit, API & Backups': false,
+    '7. Ops, Reports & Profile': false,
+  });
+
   const toggleRiskGroup = (title: string) =>
     setOpenRiskGroups((prev) => ({ ...prev, [title]: !prev[title] }));
+
+  const toggleSysAdminGroup = (title: string) =>
+    setOpenSysAdminGroups((prev) => ({ ...prev, [title]: !prev[title] }));
 
   const isActive = (path: string) => location.pathname === path;
   const searchParams = new URLSearchParams(location.search);
@@ -362,6 +404,71 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
   const currentLoanTab = searchParams.get('tab') || 'dashboard';
   const currentBranchTab = searchParams.get('tab') || 'dashboard';
   const currentRiskTab = searchParams.get('tab') || 'overview';
+  const currentSysAdminTab = searchParams.get('tab') || 'overview';
+
+  const sysAdminNavGroups = [
+    {
+      title: '1. Dashboard',
+      items: [
+        { tab: 'overview', label: 'System Overview', icon: Server },
+        { tab: 'health', label: 'System Health', icon: Activity },
+        { tab: 'performance', label: 'App Performance', icon: Gauge },
+        { tab: 'sec-summary', label: 'Security Overview', icon: Shield },
+        { tab: 'activity', label: 'User Activity', icon: Users },
+        { tab: 'alerts', label: 'System Alerts', icon: AlertTriangle },
+      ],
+    },
+    {
+      title: '2. User Management',
+      items: [
+        { tab: 'users', label: 'All Users & Access', icon: Users },
+        { tab: 'users-suspended', label: 'Suspended & Locked', icon: Lock },
+        { tab: 'users-inactive', label: 'Inactive Users', icon: UserCheck },
+      ],
+    },
+    {
+      title: '3. Role & Permission',
+      items: [
+        { tab: 'roles', label: 'All Roles & Hierarchy', icon: ShieldCheck },
+        { tab: 'matrix', label: 'Permission Matrix', icon: Sliders },
+        { tab: 'assign', label: 'User-Role Mapping', icon: UserCheck },
+      ],
+    },
+    {
+      title: '4. Branch & Config',
+      items: [
+        { tab: 'branches', label: 'Branch Administration', icon: Building2 },
+        { tab: 'configs', label: 'System Configuration', icon: Sliders },
+        { tab: 'feature-flags', label: 'Feature Flags', icon: Wrench },
+      ],
+    },
+    {
+      title: '5. Security & Monitoring',
+      items: [
+        { tab: 'security', label: 'Security Control', icon: ShieldAlert },
+        { tab: 'sessions', label: 'Active Sessions', icon: Eye },
+        { tab: 'incidents', label: 'Security Incidents', icon: AlertTriangle },
+        { tab: 'monitoring', label: 'System Monitoring', icon: Activity },
+      ],
+    },
+    {
+      title: '6. Audit, API & Backups',
+      items: [
+        { tab: 'audit-logs', label: 'Audit & Activity Logs', icon: FileSearch },
+        { tab: 'integrations', label: 'Integrations & APIs', icon: Globe },
+        { tab: 'backups', label: 'Backup & Recovery', icon: HardDrive },
+      ],
+    },
+    {
+      title: '7. Ops, Reports & Profile',
+      items: [
+        { tab: 'notifications', label: 'Notifications', icon: Bell },
+        { tab: 'maintenance', label: 'Maintenance & Updates', icon: Wrench },
+        { tab: 'reports', label: 'Reports & Analytics', icon: FileSpreadsheet },
+        { tab: 'profile', label: 'My Profile', icon: Lock },
+      ],
+    },
+  ];
 
   const riskNavGroups = [
     {
@@ -510,6 +617,13 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
       icon: Activity,
       allowed: perms.canAccessRiskPortal,
       activeClass: 'bg-[#EFE2CE] text-[#542F11] border border-[#D9A86C]/70 font-bold shadow-md',
+    },
+    {
+      to: '/system-admin',
+      label: 'System Admin',
+      icon: Server,
+      allowed: perms.canAccessSystemAdminPortal,
+      activeClass: 'bg-[#EFE2CE] text-[#1B130D] border border-[#D9A86C]/70 font-bold shadow-md',
     },
     {
       to: '/loans',
@@ -690,6 +804,51 @@ const SidebarNavigation: React.FC<SidebarNavigationProps> = ({
                 })}
             </div>
           )}
+
+          {/* Dedicated System Administrator Navigation Groups */}
+          {perms.canAccessSystemAdminPortal &&
+            sysAdminNavGroups.map((group) => {
+              const groupExpanded = openSysAdminGroups[group.title] ?? false;
+              return (
+                <div key={group.title} className="pt-3 space-y-1">
+                  {!isCollapsed ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleSysAdminGroup(group.title)}
+                      className="w-full px-3 pb-1 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#D9A86C]/90 hover:text-[#D9A86C]"
+                    >
+                      <span>{group.title}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${groupExpanded ? '' : '-rotate-90'}`} />
+                    </button>
+                  ) : (
+                    <div className="border-t border-white/10 my-2" />
+                  )}
+                  {(isCollapsed || groupExpanded) &&
+                    group.items.map((item) => {
+                      const ItemIcon = item.icon;
+                      const itemActive = location.pathname === '/system-admin' && currentSysAdminTab === item.tab;
+                      return (
+                        <Link
+                          key={item.tab}
+                          to={`/system-admin?tab=${item.tab}`}
+                          title={isCollapsed ? item.label : undefined}
+                          onClick={onCloseMobile}
+                          className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm transition-colors ${
+                            isCollapsed ? 'justify-center' : ''
+                          } ${
+                            itemActive
+                              ? 'bg-[#EFE2CE] text-[#1B130D] border border-[#D9A86C]/70 font-bold shadow-md'
+                              : 'text-[#EFE4D2]/85 hover:text-white hover:bg-[#362A1F] border border-transparent'
+                          }`}
+                        >
+                          <ItemIcon className="w-4 h-4 shrink-0" />
+                          {!isCollapsed && <span className="truncate">{item.label}</span>}
+                        </Link>
+                      );
+                    })}
+                </div>
+              );
+            })}
 
           {/* Dedicated Teller Operations Navigation Group */}
           {perms.canAccessTellerPortal && (
@@ -1056,6 +1215,18 @@ const AuthenticatedApp: React.FC = () => {
                   </div>
                 ) : (
                   <AccessRestricted requiredTier="Risk Analyst, Auditor, or Admin (Tier 3+)" />
+                )
+              }
+            />
+            <Route
+              path="/system-admin"
+              element={
+                perms.canAccessSystemAdminPortal ? (
+                  <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+                    <SystemAdminDashboard />
+                  </div>
+                ) : (
+                  <AccessRestricted requiredTier="System Administrator (Technical Tier 5)" />
                 )
               }
             />

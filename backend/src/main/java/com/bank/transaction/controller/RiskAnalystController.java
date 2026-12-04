@@ -184,7 +184,7 @@ public class RiskAnalystController {
         dto.setCrossBranchScope(accessService.isCrossBranchAuthorized(username));
         dto.setEmploymentStatus(profile.getEmploymentStatus());
         dto.setShiftStatus(profile.getShiftStatus());
-        dto.setRoles(user.getRoles().stream().map(r -> r.getName().name()).sorted().collect(Collectors.toList()));
+        dto.setRoles(user.getRoles().stream().map(Role::getName).sorted().collect(Collectors.toList()));
         dto.setPermissions(user.getRoles().stream()
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)

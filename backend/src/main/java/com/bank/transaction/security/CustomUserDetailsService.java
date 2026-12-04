@@ -32,7 +32,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         Set<GrantedAuthority> authorities = new LinkedHashSet<>();
         for (Role role : user.getRoles()) {
-            authorities.add(new SimpleGrantedAuthority("ROLE_" + role.getName().name()));
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + role.getName()));
             if (role.getPermissions() != null) {
                 for (Permission perm : role.getPermissions()) {
                     authorities.add(new SimpleGrantedAuthority(perm.getName()));

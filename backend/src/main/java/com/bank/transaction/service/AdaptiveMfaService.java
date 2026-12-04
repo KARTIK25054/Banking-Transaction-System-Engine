@@ -1061,7 +1061,7 @@ public class AdaptiveMfaService {
             mfaSettingsRepository.save(settings);
 
             List<String> roles = user.getRoles().stream()
-                    .map(r -> "ROLE_" + r.getName().name())
+                    .map(r -> "ROLE_" + r.getName())
                     .collect(Collectors.toList());
 
             String fullToken = jwtTokenProvider.generateAccessToken(user.getUsername(), roles, true);

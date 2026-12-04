@@ -12,6 +12,7 @@ export interface RolePermissions {
   canAccessLoanWorkbench: boolean;
   canAccessBranchManagerPortal: boolean;
   canAccessRiskPortal: boolean;
+  canAccessSystemAdminPortal: boolean;
   canAccessAdminCompliance: boolean;
   // Customer Portal Privileges
   canViewAllAccounts: boolean;
@@ -41,6 +42,7 @@ const ROLE_PRIORITY: Record<UserRole, number> = {
   RISK_ANALYST: 4,
   BANK_MANAGER: 4,
   BRANCH_MANAGER: 4,
+  SYSTEM_ADMIN: 5,
   ADMIN: 5,
 };
 
@@ -205,6 +207,7 @@ export function getPermissions(user: User | null): RolePermissions {
   const hasRole = (role: UserRole) => roles.includes(role);
 
   const isAdmin = hasRole('ADMIN');
+  const isSystemAdmin = hasRole('SYSTEM_ADMIN');
   const isBranchManager = hasRole('BRANCH_MANAGER') || hasRole('BANK_MANAGER');
   const isRiskAnalyst = hasRole('RISK_ANALYST');
   const isLoanOfficer = hasRole('LOAN_OFFICER');
@@ -223,6 +226,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: true,
       canAccessBranchManagerPortal: true,
       canAccessRiskPortal: true,
+      canAccessSystemAdminPortal: true,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -246,6 +250,44 @@ export function getPermissions(user: User | null): RolePermissions {
     };
   }
 
+  if (isSystemAdmin) {
+    return {
+      primaryRole: 'SYSTEM_ADMIN',
+      designationTitle: 'Enterprise System Administrator',
+      tierLevel: 5,
+      tierLabel: 'Tier 5 • Technical Operations & Security',
+      canAccessOverview: true,
+      canAccessCustomerPortal: false,
+      canAccessTellerPortal: false,
+      canAccessLoanWorkbench: false,
+      canAccessBranchManagerPortal: false,
+      canAccessRiskPortal: false,
+      canAccessSystemAdminPortal: true,
+      canAccessAdminCompliance: false,
+      canViewAllAccounts: false,
+      canPerformTransactions: false,
+      canEditCustomerDetails: false,
+      canReviewLoans: false,
+      canEditLoanTerms: false,
+      canApproveStandardLoans: false,
+      canApproveHighValueLoans: false,
+      canDisburseLoans: false,
+      canResolveFraudAlerts: false,
+      canFreezeAccounts: false,
+      canEditAccountLimits: false,
+      canEditAccountStatus: false,
+      grantedCapabilities: [
+        'Manage technical users, custom roles, permission matrix & active JWT session revocation',
+        'Monitor live Actuator JVM CPU/memory/disk, Hikari pool, outbox jobs, & PostgreSQL health',
+        'Administer branch technical metadata, security policies, integrations, announcements & backups',
+      ],
+      restrictedCapabilities: [
+        'Separation of duties: cannot access customer balances, execute transfers/deposits, or approve loans',
+        'Cannot erase append-only audit logs, view raw passwords/OTPs/MFA secrets, or disable fraud controls unilaterally',
+      ],
+    };
+  }
+
   if (isBranchManager) {
     return {
       primaryRole: hasRole('BRANCH_MANAGER') ? 'BRANCH_MANAGER' : 'BANK_MANAGER',
@@ -258,6 +300,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: false,
       canAccessBranchManagerPortal: true,
       canAccessRiskPortal: false,
+      canAccessSystemAdminPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -295,6 +338,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: false,
       canAccessBranchManagerPortal: false,
       canAccessRiskPortal: true,
+      canAccessSystemAdminPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -332,6 +376,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: true,
       canAccessBranchManagerPortal: true,
       canAccessRiskPortal: true,
+      canAccessSystemAdminPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -367,6 +412,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: true,
       canAccessBranchManagerPortal: false,
       canAccessRiskPortal: false,
+      canAccessSystemAdminPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: false,
@@ -404,6 +450,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessLoanWorkbench: true,
       canAccessBranchManagerPortal: false,
       canAccessRiskPortal: false,
+      canAccessSystemAdminPortal: false,
       canAccessAdminCompliance: true,
       canViewAllAccounts: true,
       canPerformTransactions: true,
@@ -441,6 +488,7 @@ export function getPermissions(user: User | null): RolePermissions {
     canAccessLoanWorkbench: false,
     canAccessBranchManagerPortal: false,
     canAccessRiskPortal: false,
+    canAccessSystemAdminPortal: false,
     canAccessAdminCompliance: false,
     canViewAllAccounts: false,
     canPerformTransactions: true,

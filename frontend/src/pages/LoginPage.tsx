@@ -54,6 +54,7 @@ export const LoginPage: React.FC = () => {
     if (lowerUser.includes('branch') || lowerUser.includes('manager') || lowerUser === 'vikram_mehta' || lowerUser === 'sanjay_kapoor') return '/branch-manager';
     if (lowerUser.includes('loan') || lowerUser === 'ananya_verma' || lowerUser === 'meera_iyer') return '/loans';
     if (lowerUser.includes('risk') || lowerUser === 'kavya_nair' || lowerUser === 'arjun_rao') return '/risk-analyst';
+    if (lowerUser === 'nisha_deshmukh' || lowerUser === 'kabir_sen' || lowerUser.includes('sysadmin')) return '/system-admin';
     if (lowerUser.includes('admin') || lowerUser.includes('analyst') || lowerUser === 'elena_rostova') return '/admin';
     return '/customer';
   };
@@ -432,10 +433,19 @@ export const LoginPage: React.FC = () => {
                   hoverClass: 'group-hover:text-[#4E3424]',
                 },
                 {
+                  username: 'nisha_deshmukh',
+                  route: '/system-admin',
+                  name: 'Nisha Deshmukh',
+                  subtitle: 'Tier 5: System Admin • IT & Security Ops',
+                  icon: ShieldAlert,
+                  iconClass: 'bg-slate-900 text-white shadow-md',
+                  hoverClass: 'group-hover:text-slate-900',
+                },
+                {
                   username: 'system_administrator',
                   route: '/admin',
-                  name: 'System Administrator',
-                  subtitle: 'Tier 5: System Admin • Full Authority',
+                  name: 'Compliance Admin',
+                  subtitle: 'Tier 5: Legacy Admin • Compliance & Risk',
                   icon: ShieldAlert,
                   iconClass: 'bg-[#70411A] text-white',
                   hoverClass: 'group-hover:text-[#70411A]',

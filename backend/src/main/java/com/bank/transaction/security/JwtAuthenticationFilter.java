@@ -2,11 +2,13 @@ package com.bank.transaction.security;
 
 import com.bank.transaction.model.RiskLevel;
 import com.bank.transaction.service.SecurityEventService;
+import com.bank.transaction.service.SystemSessionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,13 +34,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenProvider tokenProvider;
     private final CustomUserDetailsService userDetailsService;
     private final SecurityEventService securityEventService;
+    private final SystemSessionService systemSessionService;
 
     public JwtAuthenticationFilter(JwtTokenProvider tokenProvider,
                                    CustomUserDetailsService userDetailsService,
-                                   SecurityEventService securityEventService) {
+                                   SecurityEventService securityEventService,
+                                   SystemSessionService systemSessionService) {
         this.tokenProvider = tokenProvider;
         this.userDetailsService = userDetailsService;
         this.securityEventService = securityEventService;
+        this.systemSessionService = systemSessionService;
     }
 
     @Override
@@ -82,12 +87,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         );
                     }
                 } else {
-                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
-                    MDC.put("user", username);
+                    String sessionId = tokenProvider.getSessionIdFromToken(jwt);
+                    if (sessionId != null && systemSessionService.isSessionRevoked(sessionId)) {
+                        logger.warn("Rejected revoked/expired session JWT for user: " + username);
+                        SecurityContextHolder.clearContext();
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Session has been revoked or expired");
+                        return;
+                    } else {
+                        UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                        MDC.put("user", username);
+                    }
                 }
             }
         } catch (Exception ex) {

@@ -39,7 +39,7 @@ public class RiskAccessService {
     }
 
     public boolean hasRole(User user, RoleName roleName) {
-        return user.getRoles().stream().anyMatch(r -> r.getName() == roleName);
+        return user.getRoles().stream().anyMatch(r -> r.hasName(roleName));
     }
 
     public boolean hasAnyRole(User user, RoleName... roles) {
@@ -132,7 +132,7 @@ public class RiskAccessService {
         if (hasRole(user, RoleName.RISK_ANALYST)) return RoleName.RISK_ANALYST.name();
         if (hasRole(user, RoleName.BRANCH_MANAGER)) return RoleName.BRANCH_MANAGER.name();
         if (hasRole(user, RoleName.AUDITOR)) return RoleName.AUDITOR.name();
-        return user.getRoles().stream().findFirst().map(r -> r.getName().name()).orElse("STAFF");
+        return user.getRoles().stream().findFirst().map(Role::getName).orElse("STAFF");
     }
 
     @Transactional
