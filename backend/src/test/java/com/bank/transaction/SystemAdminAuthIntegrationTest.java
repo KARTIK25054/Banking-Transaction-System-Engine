@@ -2,6 +2,7 @@ package com.bank.transaction;
 
 import com.bank.transaction.dto.AuthResponse;
 import com.bank.transaction.dto.LoginRequest;
+import com.bank.transaction.repository.UserRepository;
 import com.bank.transaction.security.JwtTokenProvider;
 import com.bank.transaction.service.AuthService;
 import com.bank.transaction.service.SystemAccessService;
@@ -36,6 +37,23 @@ class SystemAdminAuthIntegrationTest {
 
     @Autowired
     private SystemAccessService systemAccessService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @org.junit.jupiter.api.BeforeEach
+    void ensureSeededAdminsEnabled() {
+        for (String adminUsername : java.util.List.of("nisha_deshmukh", "kabir_sen")) {
+            userRepository.findByUsername(adminUsername).ifPresent(u -> {
+                if (!u.isEnabled() || !"ACTIVE".equalsIgnoreCase(u.getStatus())) {
+                    u.setEnabled(true);
+                    u.setStatus("ACTIVE");
+                    u.setSuspendedReason(null);
+                    userRepository.save(u);
+                }
+            });
+        }
+    }
 
     private AuthResponse login(String username) {
         AuthResponse res = authService.login(new LoginRequest(username, "password"));

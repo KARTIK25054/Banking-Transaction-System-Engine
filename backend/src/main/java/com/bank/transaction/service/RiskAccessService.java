@@ -3,6 +3,7 @@ package com.bank.transaction.service;
 import com.bank.transaction.exception.CustomerNotFoundException;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
+import com.bank.transaction.repository.BranchManagerProfileRepository;
 import com.bank.transaction.repository.BranchRepository;
 import com.bank.transaction.repository.RiskAnalystProfileRepository;
 import com.bank.transaction.repository.RiskAuditLogRepository;
@@ -18,15 +19,18 @@ import java.util.UUID;
 public class RiskAccessService {
 
     private final RiskAnalystProfileRepository profileRepository;
+    private final BranchManagerProfileRepository branchManagerProfileRepository;
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
     private final RiskAuditLogRepository auditLogRepository;
 
     public RiskAccessService(RiskAnalystProfileRepository profileRepository,
+                             BranchManagerProfileRepository branchManagerProfileRepository,
                              UserRepository userRepository,
                              BranchRepository branchRepository,
                              RiskAuditLogRepository auditLogRepository) {
         this.profileRepository = profileRepository;
+        this.branchManagerProfileRepository = branchManagerProfileRepository;
         this.userRepository = userRepository;
         this.branchRepository = branchRepository;
         this.auditLogRepository = auditLogRepository;
@@ -60,11 +64,20 @@ public class RiskAccessService {
     private RiskAnalystProfile buildFallbackProfileIfAuthorized(String username) {
         User user = getUser(username);
         if (hasAnyRole(user, RoleName.ADMIN, RoleName.AUDITOR, RoleName.BRANCH_MANAGER, RoleName.BANK_MANAGER)) {
-            Branch defaultBranch = branchRepository.findByBranchCode("BR001")
-                    .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+            Branch assignedBranch = branchManagerProfileRepository.findByUsernameWithDetails(username)
+                    .map(BranchManagerProfile::getBranch)
+                    .orElse(null);
+            if (assignedBranch == null) {
+                if (hasAnyRole(user, RoleName.ADMIN, RoleName.AUDITOR)) {
+                    assignedBranch = branchRepository.findByBranchCode("BR001")
+                            .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+                } else {
+                    throw new AccessDeniedException("User '" + username + "' does not hold an assigned branch profile");
+                }
+            }
             RiskAnalystProfile p = new RiskAnalystProfile();
             p.setUser(user);
-            p.setBranch(defaultBranch);
+            p.setBranch(assignedBranch);
             p.setEmployeeId("EMP-" + user.getId());
             p.setAnalystId("GOV-" + user.getId());
             p.setDepartment("Enterprise Risk Governance");

@@ -6,6 +6,7 @@ import com.bank.transaction.exception.CustomerNotFoundException;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
 import com.bank.transaction.repository.*;
+import com.bank.transaction.security.CustomerOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -35,6 +36,7 @@ public class LoanServiceImpl implements LoanService {
     private final TransactionService transactionService;
     private final LoanFinancialCalculator financialCalculator;
     private final OutboxService outboxService;
+    private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
 
     public LoanServiceImpl(LoanRepository loanRepository,
                            LoanRepaymentScheduleRepository scheduleRepository,
@@ -312,6 +314,7 @@ public class LoanServiceImpl implements LoanService {
 
         Loan loan = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new InvalidTransactionException("Loan not found: " + loanId));
+        ownershipGuard.assertLoanOwnership(loan);
 
         if (loan.getStatus() != LoanStatus.DISBURSED) {
             throw new InvalidTransactionException("Can only repay loans that are in DISBURSED status. Current status: " + loan.getStatus());
@@ -370,9 +373,10 @@ public class LoanServiceImpl implements LoanService {
     @Override
     @Transactional(readOnly = true)
     public LoanResponse getLoanById(String loanId) {
-        return loanRepository.findByLoanId(loanId)
-                .map(this::mapToResponse)
+        Loan loan = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new InvalidTransactionException("Loan not found: " + loanId));
+        ownershipGuard.assertLoanOwnership(loan);
+        return mapToResponse(loan);
     }
 
     @Override
@@ -393,6 +397,9 @@ public class LoanServiceImpl implements LoanService {
     @Override
     @Transactional(readOnly = true)
     public List<LoanResponse> getCustomerLoans(Long customerId) {
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new CustomerNotFoundException("Customer not found with ID: " + customerId));
+        ownershipGuard.assertCustomerOwnership(customer);
         return loanRepository.findByCustomerIdOrderByCreatedAtDesc(customerId)
                 .stream()
                 .map(this::mapToResponse)
@@ -449,6 +456,7 @@ public class LoanServiceImpl implements LoanService {
     public List<LoanRepaymentScheduleResponse> getRepaymentSchedule(String loanId) {
         Loan loan = loanRepository.findByLoanId(loanId)
                 .orElseThrow(() -> new InvalidTransactionException("Loan not found: " + loanId));
+        ownershipGuard.assertLoanOwnership(loan);
 
         return scheduleRepository.findByLoanIdOrderByInstallmentNumberAsc(loan.getId())
                 .stream()

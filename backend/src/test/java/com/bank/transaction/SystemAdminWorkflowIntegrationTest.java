@@ -42,6 +42,20 @@ class SystemAdminWorkflowIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @org.junit.jupiter.api.BeforeEach
+    void ensureSeededAdminsEnabled() {
+        for (String adminUsername : java.util.List.of("nisha_deshmukh", "kabir_sen")) {
+            userRepository.findByUsername(adminUsername).ifPresent(u -> {
+                if (!u.isEnabled() || !"ACTIVE".equalsIgnoreCase(u.getStatus())) {
+                    u.setEnabled(true);
+                    u.setStatus("ACTIVE");
+                    u.setSuspendedReason(null);
+                    userRepository.save(u);
+                }
+            });
+        }
+    }
+
     private String loginJwt(String username) {
         AuthResponse res = authService.login(new LoginRequest(username, "password"));
         assertNotNull(res.getAccessToken());
@@ -124,21 +138,32 @@ class SystemAdminWorkflowIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         // 5. Last-active-SYSTEM_ADMIN guard blocks removing the final enabled SYSTEM_ADMIN
-        mockMvc.perform(post("/api/system-admin/users/kabir_sen/status")
-                        .header("Authorization", "Bearer " + primaryJwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"action\":\"SUSPEND\",\"reason\":\"Temporary test hold\",\"reauthPassword\":\"password\"}"))
-                .andExpect(status().isOk());
+        java.util.List<String> otherActiveAdmins = userRepository.findAll().stream()
+                .filter(u -> u.isEnabled() && !u.getUsername().equals("nisha_deshmukh"))
+                .filter(u -> u.getRoles().stream().anyMatch(r -> "SYSTEM_ADMIN".equals(r.getName())))
+                .map(User::getUsername)
+                .toList();
+        for (String adminUser : otherActiveAdmins) {
+            mockMvc.perform(post("/api/system-admin/users/" + adminUser + "/status")
+                            .header("Authorization", "Bearer " + primaryJwt)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"action\":\"SUSPEND\",\"reason\":\"Temporary test hold\",\"reauthPassword\":\"password\"}"))
+                    .andExpect(status().isOk());
+        }
 
-        User nishaUser = userRepository.findByUsername("nisha_deshmukh").orElseThrow();
-        assertThrows(InvalidTransactionException.class, () ->
-                systemAccessService.assertNotLastActiveSystemAdmin(nishaUser));
-
-        mockMvc.perform(post("/api/system-admin/users/kabir_sen/status")
-                        .header("Authorization", "Bearer " + primaryJwt)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"action\":\"ACTIVATE\",\"reason\":\"Restore delegated admin\"}"))
-                .andExpect(status().isOk());
+        try {
+            User nishaUser = userRepository.findByUsername("nisha_deshmukh").orElseThrow();
+            assertThrows(InvalidTransactionException.class, () ->
+                    systemAccessService.assertNotLastActiveSystemAdmin(nishaUser));
+        } finally {
+            for (String adminUser : otherActiveAdmins) {
+                mockMvc.perform(post("/api/system-admin/users/" + adminUser + "/status")
+                                .header("Authorization", "Bearer " + primaryJwt)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"action\":\"ACTIVATE\",\"reason\":\"Restore admin\"}"))
+                        .andExpect(status().isOk());
+            }
+        }
 
         // Refresh delegated JWT after suspension invalidated earlier sessions
         delegatedJwt = loginJwt("kabir_sen");

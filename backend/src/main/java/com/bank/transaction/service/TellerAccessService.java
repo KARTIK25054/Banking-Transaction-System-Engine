@@ -5,7 +5,9 @@ import com.bank.transaction.dto.teller.TellerProfileResponse;
 import com.bank.transaction.exception.CustomerNotFoundException;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
+import com.bank.transaction.repository.BranchManagerProfileRepository;
 import com.bank.transaction.repository.BranchRepository;
+import com.bank.transaction.repository.RiskAnalystProfileRepository;
 import com.bank.transaction.repository.TellerProfileRepository;
 import com.bank.transaction.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
@@ -19,13 +21,19 @@ import java.util.stream.Collectors;
 public class TellerAccessService {
 
     private final TellerProfileRepository tellerProfileRepository;
+    private final BranchManagerProfileRepository branchManagerProfileRepository;
+    private final RiskAnalystProfileRepository riskAnalystProfileRepository;
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
 
     public TellerAccessService(TellerProfileRepository tellerProfileRepository,
+                               BranchManagerProfileRepository branchManagerProfileRepository,
+                               RiskAnalystProfileRepository riskAnalystProfileRepository,
                                UserRepository userRepository,
                                BranchRepository branchRepository) {
         this.tellerProfileRepository = tellerProfileRepository;
+        this.branchManagerProfileRepository = branchManagerProfileRepository;
+        this.riskAnalystProfileRepository = riskAnalystProfileRepository;
         this.userRepository = userRepository;
         this.branchRepository = branchRepository;
     }
@@ -45,14 +53,24 @@ public class TellerAccessService {
     private TellerProfile buildFallbackAdminProfileIfAuthorized(String username) {
         User user = getUser(username);
         if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.AUDITOR, RoleName.RISK_ANALYST)) {
-            Branch defaultBranch = branchRepository.findByBranchCode("BR001")
-                    .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+            Branch assignedBranch = branchManagerProfileRepository.findByUsernameWithDetails(username)
+                    .map(BranchManagerProfile::getBranch)
+                    .or(() -> riskAnalystProfileRepository.findByUsernameWithDetails(username).map(RiskAnalystProfile::getBranch))
+                    .orElse(null);
+            if (assignedBranch == null) {
+                if (isCrossBranchAuthorized(user)) {
+                    assignedBranch = branchRepository.findByBranchCode("BR001")
+                            .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+                } else {
+                    throw new AccessDeniedException("User '" + username + "' does not have an assigned branch profile");
+                }
+            }
             TellerProfile virtual = new TellerProfile();
             virtual.setUser(user);
-            virtual.setBranch(defaultBranch);
+            virtual.setBranch(assignedBranch);
             virtual.setEmployeeId("EMP-" + user.getId());
             virtual.setTellerId("STAFF-" + user.getId());
-            virtual.setDrawerCode("VAULT-BR001");
+            virtual.setDrawerCode("VAULT-" + assignedBranch.getBranchCode());
             virtual.setEmploymentStatus("ACTIVE");
             virtual.setShiftStatus("ON_SHIFT");
             return virtual;

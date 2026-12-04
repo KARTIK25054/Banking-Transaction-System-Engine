@@ -447,7 +447,7 @@ export function getPermissions(user: User | null): RolePermissions {
       canAccessOverview: true,
       canAccessCustomerPortal: false,
       canAccessTellerPortal: true,
-      canAccessLoanWorkbench: true,
+      canAccessLoanWorkbench: false,
       canAccessBranchManagerPortal: false,
       canAccessRiskPortal: false,
       canAccessSystemAdminPortal: false,

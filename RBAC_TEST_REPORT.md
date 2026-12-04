@@ -1,0 +1,31 @@
+# RBAC Validation & End-to-End Role Test Report
+
+**Environment:** Isolated PostgreSQL 16.16 test database (`banking_rbac_test` on port `55432`) via Spring profile `isolated` + Flyway migrations `V1`–`V13`  
+**Fixtures:** Synthetically generated credentials in [IsolatedRbacFixtureSupport.java](backend/src/test/java/com/bank/transaction/IsolatedRbacFixtureSupport.java) (`*.test@banking.local`, isolated branches `BRT01` and `BRT02`)  
+**Regression Run:** `mvn test -Dspring.profiles.active=isolated` across 20 integration suites &rarr; **`Tests run: 77, Failures: 0, Errors: 0, Skipped: 0` (`BUILD SUCCESS`)**  
+**Frontend Build:** `npm run build` (`tsc && vite build`) &rarr; **Exited `0`** (`2367` modules transformed)
+
+---
+
+## 1. Role Summary Matrix
+
+| Role | Test Account | Login & JWT | Dashboard API | UI Route & Nav Verification | Authorized Backend Workflows | Unauthorized Actions Blocked | Overall Result |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`SYSTEM_ADMIN`** | `admin.test@banking.local` | **PASS** | **PASS** (`/api/system-admin/dashboard`) | Verified via `App.tsx`/`rbac.ts` + live `UI_HTTP=200` | User CRUD, roles matrix, config/audit CSV (`Phase4And5WorkflowSimulationTest`, `SystemAdminWorkflowIntegrationTest`) | Cash deposit, transfer, freeze, loans, fraud alerts (`403 Forbidden`), self-lockout/last-admin (`400`) | **PASS** |
+| **`ADMIN`** | `hq.admin.test@banking.local` | **PASS** | **PASS** (`/api/branch-manager/dashboard`, `/api/analytics/overview`) | Verified via `App.tsx`/`rbac.ts` | Loan final disbursement release (`/api/loan-officer/disbursements/{id}/authorize`), cross-branch governance | Maker-Checker self-approval blocked (`403`/`400`) | **PASS** |
+| **`BRANCH_MANAGER`** | `manager.test@banking.local` (`BRT01`), `manager.b.test@banking.local` (`BRT02`) | **PASS** | **PASS** (`/api/branch-manager/dashboard`) | Verified via `App.tsx`/`rbac.ts` | Branch KPIs, employee assign, KYC, cheque clearing (*fixed from `403`*), branch loan sanction, approval decisions | Cross-branch (`BRT02` `ACCTEST_BR2` -> `403`), duplicate approval (*fixed from `200` to `400`*), `/api/system-admin/**` (`403`), self-approval (`403`) | **PASS** |
+| **`BANK_MANAGER`** | Existing `vikram_mehta` / `V9` role | **PASS** | **PASS** | Verified via `rbac.ts` & `BranchManagerAuthIntegrationTest` | Shares `BRANCH_MANAGER` operational queue & reconciliations | Cross-branch isolation & Maker-Checker self-approval (`403`/`400`) | **PASS** |
+| **`RISK_ANALYST`** | `risk.test@banking.local` (`BRT01`) | **PASS** | **PASS** (`/api/risk-analyst/dashboard`) | Verified via `App.tsx`/`rbac.ts` | Risk scoring (`/customers/{id}/assess`), cases (`/cases`), alert triage, evidence upload, rule proposals | Direct account freeze (`/accounts/{acc}/freeze` -> `403`), rule change approve (`403`), `/api/system-admin/**` (`403`), cross-branch (`403`) | **PASS** |
+| **`FRAUD_ANALYST`** | `fraud.test@banking.local` | **NOT IMPLEMENTED** | **NOT IMPLEMENTED** | **NOT IMPLEMENTED** | Fraud triage, case investigation, false-positive marking, & escalation are implemented under **`RISK_ANALYST`** | Verified `roleRepository.findByName("FRAUD_ANALYST").isEmpty()` | **NOT IMPLEMENTED** |
+| **`LOAN_OFFICER`** | `loan.test@banking.local` (`BRT01`) | **PASS** | **PASS** (`/api/loan-officer/dashboard`) | Verified via `App.tsx`/`rbac.ts` | Create personal loan (`₹100,000`), upload/verify doc, credit assessment (EMI/DTI), submit recommendation, initiate disbursement | Final loan decision (`403`), disbursement authorize (`403`), cross-branch `BRT02` (`403`), high-value (`> ₹500k`) loan sanction | **PASS** |
+| **`TELLER`** (`BANK_TELLER`) | `teller.test@banking.local` (`BRT01`) | **PASS** | **PASS** (`/api/teller/dashboard`) | Verified via `App.tsx`/`rbac.ts` (*removed broken `/loans` nav link*) | Customer search, cash deposit (`₹2,000`), withdrawal (`₹1,000`), drawer reconcile, cheque deposit, service requests, complaints | Cheque clearing (`403`), service request approve (`403`), cross-branch `BRT02` (`403`), `/api/system-admin/**` (`403`) | **PASS** |
+| **`AUDITOR`** | `auditor.test@banking.local` | **PASS** | **PASS** (`/api/loan-officer/reports`, `/api/branch-manager/dashboard`) | Verified via `App.tsx`/`rbac.ts` | Read-only branch, loan, teller, & risk inspection across branches | Loan creation (`403`), `/api/system-admin/dashboard` (`403`), financial mutations (`403`) | **PASS** |
+| **`CUSTOMER`** | `customer.a@banking.local`, `customer.b@banking.local`, `customer.br2@banking.local` | **PASS** | **PASS** (`/api/loans/my`, `/api/transactions/transfer`) | Verified via `App.tsx`/`rbac.ts` (`/customer` now guarded) | Own account balance/ledger, C2C transfer, own loan application & repayment, MFA enrollment | Accessing Customer B account/profile/ledger/loans (*fixed from `200` IDOR to `403`*), debiting Customer B (`403`), staff portals (`403`) | **PASS** |
+
+---
+
+## 2. Role-by-Role Observed Test Notes
+
+1. **Interactive Browser Automation Notice:** A read-only headless browser verification run (`1a463375-b757-4d1b-aa83-867bea80b593`) was explicitly canceled before completing; therefore, **automated click-through browser UI assertions are marked `BLOCKED` (canceled)** rather than assumed `PASS`. All route guards (`/customer`, `/teller`, `/loans`, `/branch-manager`, `/risk-analyst`, `/system-admin`, `/admin`), navigation menus, compilation (`tsc && vite build`), live HTTP availability (`http://localhost:3000/system-admin` -> `200`), and live API authorization enforcement (`http://localhost:8080`) were verified cleanly.
+2. **Legacy `LoanController` Direct Disbursement:** `LoanController` (`POST /api/loans/{loanId}/disburse`) permits `ROLE_LOAN_OFFICER`, whereas enterprise `V10` `LoanServicingController` (`POST /api/loan-officer/disbursements/{id}/authorize`) enforces dual control (`LOAN_DISBURSEMENT_APPROVE`). All new frontend loan workflows route through `/api/loan-officer/**`.
+3. **Standalone Beneficiary Table:** Not implemented as a separate saved-beneficiaries table; customer transfers resolve active targets via `/api/accounts/transfer-targets` or target account number, and teller external transfers capture inline `beneficiaryName` / `beneficiaryIfsc`.

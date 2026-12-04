@@ -12,6 +12,7 @@ import com.bank.transaction.model.User;
 import com.bank.transaction.repository.AccountRepository;
 import com.bank.transaction.repository.CustomerRepository;
 import com.bank.transaction.repository.UserRepository;
+import com.bank.transaction.security.CustomerOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -33,6 +34,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerRepository customerRepository;
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
 
     public CustomerServiceImpl(CustomerRepository customerRepository,
                                AccountRepository accountRepository,
@@ -76,6 +78,7 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse getCustomerByCustomerNumber(String customerNumber) {
         Customer customer = customerRepository.findByCustomerNumberWithAccounts(customerNumber)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with number: " + customerNumber));
+        ownershipGuard.assertCustomerOwnership(customer);
         return mapToResponse(customer);
     }
 
@@ -84,6 +87,7 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse getCustomerById(Long id) {
         Customer customer = customerRepository.findByIdWithAccounts(id)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with ID: " + id));
+        ownershipGuard.assertCustomerOwnership(customer);
         return mapToResponse(customer);
     }
 
@@ -114,6 +118,7 @@ public class CustomerServiceImpl implements CustomerService {
     public List<AccountResponse> getCustomerAccounts(String customerNumber) {
         Customer customer = customerRepository.findByCustomerNumber(customerNumber)
                 .orElseThrow(() -> new CustomerNotFoundException("Customer not found with number: " + customerNumber));
+        ownershipGuard.assertCustomerOwnership(customer);
 
         List<Account> accounts = accountRepository.findByCustomerId(customer.getId());
         return accounts.stream()

@@ -11,6 +11,7 @@ import com.bank.transaction.model.*;
 import com.bank.transaction.repository.AccountRepository;
 import com.bank.transaction.repository.AccountTransactionLimitRepository;
 import com.bank.transaction.repository.TransactionRepository;
+import com.bank.transaction.security.CustomerOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -36,6 +37,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final IdempotencyManager idempotencyManager;
     private final com.bank.transaction.fraud.FraudDetectionEngine fraudDetectionEngine;
     private final OutboxService outboxService;
+    private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
 
     public TransactionServiceImpl(AccountRepository accountRepository,
                                   TransactionRepository transactionRepository,
@@ -71,6 +73,7 @@ public class TransactionServiceImpl implements TransactionService {
                     return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
                 });
 
+        ownershipGuard.assertAccountOwnership(account);
         validateAccountActive(account, txnId);
         validateAmountPositive(request.getAmount(), txnId, account.getId());
 
@@ -158,6 +161,7 @@ public class TransactionServiceImpl implements TransactionService {
                     return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
                 });
 
+        ownershipGuard.assertAccountOwnership(account);
         validateAccountActive(account, txnId);
         validateAmountPositive(request.getAmount(), txnId, account.getId());
         validateTransactionLimits(account, request.getAmount(), txnId);
@@ -283,6 +287,7 @@ public class TransactionServiceImpl implements TransactionService {
         Account sourceAccount = sourceId.equals(lowerId) ? firstLocked : secondLocked;
         Account destinationAccount = destId.equals(lowerId) ? firstLocked : secondLocked;
 
+        ownershipGuard.assertAccountOwnership(sourceAccount);
         validateAccountActive(sourceAccount, txnId);
         validateAccountActive(destinationAccount, txnId);
         validateAmountPositive(request.getAmount(), txnId, sourceAccount.getId());
@@ -395,6 +400,7 @@ public class TransactionServiceImpl implements TransactionService {
     public TransactionResponse getTransactionById(String transactionId) {
         Transaction transaction = transactionRepository.findByTransactionId(transactionId)
                 .orElseThrow(() -> new InvalidTransactionException("Transaction not found: " + transactionId));
+        ownershipGuard.assertTransactionVisibility(transaction);
         return mapToResponse(transaction, null, null);
     }
 
@@ -403,6 +409,7 @@ public class TransactionServiceImpl implements TransactionService {
     public Page<TransactionResponse> getAccountTransactions(String accountNumber, Pageable pageable) {
         Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found: " + accountNumber));
+        ownershipGuard.assertAccountOwnership(account);
 
         return transactionRepository.findBySourceAccountIdOrDestinationAccountIdOrderByCreatedAtDesc(
                 account.getId(), account.getId(), pageable

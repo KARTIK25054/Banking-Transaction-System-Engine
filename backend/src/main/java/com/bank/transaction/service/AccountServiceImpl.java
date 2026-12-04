@@ -12,6 +12,7 @@ import com.bank.transaction.repository.AccountRepository;
 import com.bank.transaction.repository.AccountStatusHistoryRepository;
 import com.bank.transaction.repository.AccountTransactionLimitRepository;
 import com.bank.transaction.repository.CustomerRepository;
+import com.bank.transaction.security.CustomerOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -38,6 +39,7 @@ public class AccountServiceImpl implements AccountService {
     private final com.bank.transaction.repository.FailedTransactionRepository failedTransactionRepository;
     private final com.bank.transaction.repository.FraudAlertRepository fraudAlertRepository;
     private final com.bank.transaction.repository.TransactionRepository transactionRepository;
+    private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
 
     public AccountServiceImpl(AccountRepository accountRepository,
                               CustomerRepository customerRepository,
@@ -105,6 +107,7 @@ public class AccountServiceImpl implements AccountService {
     public AccountResponse getAccountByAccountNumber(String accountNumber) {
         Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with number: " + accountNumber));
+        ownershipGuard.assertAccountOwnership(account);
         AccountTransactionLimit limit = limitRepository.findByAccountId(account.getId()).orElse(null);
         return mapToResponse(account, limit);
     }
@@ -114,6 +117,7 @@ public class AccountServiceImpl implements AccountService {
     public AccountResponse getAccountById(Long id) {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with ID: " + id));
+        ownershipGuard.assertAccountOwnership(account);
         AccountTransactionLimit limit = limitRepository.findByAccountId(account.getId()).orElse(null);
         return mapToResponse(account, limit);
     }
@@ -228,6 +232,7 @@ public class AccountServiceImpl implements AccountService {
     public com.bank.transaction.dto.AccountTransactionLimitResponse getAccountLimits(String accountNumber) {
         Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with number: " + accountNumber));
+        ownershipGuard.assertAccountOwnership(account);
 
         AccountTransactionLimit limit = limitRepository.findByAccountId(account.getId())
                 .orElseGet(() -> new AccountTransactionLimit(account, new BigDecimal("100000.00"), new BigDecimal("50000.00")));

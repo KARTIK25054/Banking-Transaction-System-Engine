@@ -261,6 +261,7 @@ public class ApprovalService {
         if ("REVERSAL".equals(queue)) {
             TransactionReversalRequest rev = reversalRepository.findByReversalId(approvalRef)
                     .orElseThrow(() -> new InvalidTransactionException("Reversal request not found: " + approvalRef));
+            assertDecidable(rev.getStatus(), approvalRef);
             accessService.assertBranchAccess(username, rev.getBranch());
             accessService.assertNotSelfApproval(username, rev.getRequestedBy(), "reversal request");
             if ("APPROVED".equals(targetStatus) && !accessService.withinDelegatedTxnLimit(profile, rev.getBranch(), rev.getAmount())) {
@@ -278,6 +279,7 @@ public class ApprovalService {
         if ("TELLER".equals(queue)) {
             TellerApprovalRequest tar = tellerApprovalRepository.findByApprovalId(approvalRef)
                     .orElseThrow(() -> new InvalidTransactionException("Teller approval not found: " + approvalRef));
+            assertDecidable(tar.getStatus(), approvalRef);
             accessService.assertBranchAccess(username, tar.getBranch());
             accessService.assertNotSelfApproval(username, tar.getRequestedBy(), "teller approval request");
             tar.setStatus(targetStatus);
@@ -292,10 +294,20 @@ public class ApprovalService {
         throw new InvalidTransactionException("Unsupported approval queue: " + queue);
     }
 
+    private void assertDecidable(String currentStatus, String approvalRef) {
+        if ("APPROVED".equalsIgnoreCase(currentStatus)
+                || "REJECTED".equalsIgnoreCase(currentStatus)
+                || "CANCELLED".equalsIgnoreCase(currentStatus)) {
+            throw new InvalidTransactionException(
+                    "Duplicate decision rejected: approval " + approvalRef + " is already in terminal status " + currentStatus);
+        }
+    }
+
     private BranchApprovalDto decideBranchTableRequest(User actor, BranchManagerProfile profile, String approvalRef,
                                                        String targetStatus, BranchRequests.ApprovalDecisionRequest decisionReq) {
         BranchApprovalRequest req = branchApprovalRepository.findByApprovalRef(approvalRef)
                 .orElseThrow(() -> new InvalidTransactionException("Branch approval request not found: " + approvalRef));
+        assertDecidable(req.getStatus(), approvalRef);
         accessService.assertBranchAccess(actor.getUsername(), req.getBranch());
 
         if (!"CANCELLED".equals(targetStatus) && !"UNDER_REVIEW".equals(targetStatus)) {
@@ -353,6 +365,7 @@ public class ApprovalService {
                                                        String targetStatus, BranchRequests.ApprovalDecisionRequest decisionReq) {
         LoanApprovalRequest lr = loanApprovalRepository.findByApprovalId(approvalRef)
                 .orElseThrow(() -> new InvalidTransactionException("Loan approval request not found: " + approvalRef));
+        assertDecidable(lr.getStatus(), approvalRef);
         Branch branch = lr.getBranch() != null ? lr.getBranch() : lr.getLoan().getBranch();
         accessService.assertBranchAccess(actor.getUsername(), branch);
         accessService.assertNotSelfApproval(actor.getUsername(), lr.getSubmittedBy(), "loan recommendation");

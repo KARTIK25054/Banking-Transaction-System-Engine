@@ -1195,7 +1195,16 @@ const AuthenticatedApp: React.FC = () => {
         <div className="flex-1">
           <Routes>
             <Route path="/" element={<HomeLanding />} />
-            <Route path="/customer" element={<CustomerPortal />} />
+            <Route
+              path="/customer"
+              element={
+                perms.canAccessCustomerPortal ? (
+                  <CustomerPortal />
+                ) : (
+                  <AccessRestricted requiredTier="Retail Customer or Full Admin (Tier 1 / Tier 5)" />
+                )
+              }
+            />
             <Route
               path="/branch-manager"
               element={

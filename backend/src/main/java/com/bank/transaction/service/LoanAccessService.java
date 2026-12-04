@@ -4,6 +4,7 @@ import com.bank.transaction.dto.loan.LoanOfficerProfileDto;
 import com.bank.transaction.exception.CustomerNotFoundException;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
+import com.bank.transaction.repository.BranchManagerProfileRepository;
 import com.bank.transaction.repository.BranchRepository;
 import com.bank.transaction.repository.LoanAuditLogRepository;
 import com.bank.transaction.repository.LoanOfficerProfileRepository;
@@ -21,15 +22,18 @@ import java.util.stream.Collectors;
 public class LoanAccessService {
 
     private final LoanOfficerProfileRepository officerProfileRepository;
+    private final BranchManagerProfileRepository branchManagerProfileRepository;
     private final UserRepository userRepository;
     private final BranchRepository branchRepository;
     private final LoanAuditLogRepository auditLogRepository;
 
     public LoanAccessService(LoanOfficerProfileRepository officerProfileRepository,
+                             BranchManagerProfileRepository branchManagerProfileRepository,
                              UserRepository userRepository,
                              BranchRepository branchRepository,
                              LoanAuditLogRepository auditLogRepository) {
         this.officerProfileRepository = officerProfileRepository;
+        this.branchManagerProfileRepository = branchManagerProfileRepository;
         this.userRepository = userRepository;
         this.branchRepository = branchRepository;
         this.auditLogRepository = auditLogRepository;
@@ -50,11 +54,20 @@ public class LoanAccessService {
     private LoanOfficerProfile buildSupervisorFallbackProfile(String username) {
         User user = getUser(username);
         if (hasAnyRole(user, RoleName.ADMIN, RoleName.BANK_MANAGER, RoleName.BRANCH_MANAGER, RoleName.AUDITOR)) {
-            Branch defaultBranch = branchRepository.findByBranchCode("BR001")
-                    .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+            Branch assignedBranch = branchManagerProfileRepository.findByUsernameWithDetails(username)
+                    .map(BranchManagerProfile::getBranch)
+                    .orElse(null);
+            if (assignedBranch == null) {
+                if (isCrossBranchAuthorized(user)) {
+                    assignedBranch = branchRepository.findByBranchCode("BR001")
+                            .orElseThrow(() -> new InvalidTransactionException("Default branch BR001 not initialized"));
+                } else {
+                    throw new AccessDeniedException("User '" + username + "' does not hold an active branch assignment");
+                }
+            }
             LoanOfficerProfile p = new LoanOfficerProfile();
             p.setUser(user);
-            p.setBranch(defaultBranch);
+            p.setBranch(assignedBranch);
             p.setEmployeeId("EMP-" + user.getId());
             p.setOfficerId("SUP-" + user.getId());
             p.setDepartment("Credit Governance & Supervision");
