@@ -47,27 +47,6 @@ banking-transaction-system/
 
 ---
 
-## Completed Milestones (100% Complete)
-
-- [x] **Milestone 1:** Monorepo architecture, directory layout, environment configuration.
-- [x] **Milestone 2:** Spring Boot 3 backend and PostgreSQL 18.3 connection.
-- [x] **Milestone 3:** Database schema, Flyway migrations (V1, V2, V3), JPA entities, and repositories.
-- [x] **Milestone 4:** Customer and account management REST APIs with pagination and validation.
-- [x] **Milestone 5:** Core deposit, withdrawal, and transfer services with transactional integrity.
-- [x] **Milestone 6:** Deterministic pessimistic row-level locking and multi-layer idempotency.
-- [x] **Milestone 7:** Transaction audit trail logging, structured SLF4J MDC, and error classification.
-- [x] **Milestone 8:** Spring Security 6, JWT stateless authentication, and multi-role RBAC (`LOAN_OFFICER`).
-- [x] **Milestone 9:** Rule-based fraud detection engine, Bayesian velocity scoring, and risk levels.
-- [x] **Milestone 10:** Administrative account freeze/unfreeze and dynamic transaction limit controls.
-- [x] **Milestone 11:** Transactional Outbox Pattern and STOMP WebSocket notification dispatch.
-- [x] **Milestone 12:** High-performance JDBC analytics APIs, turnover rankings, and failure summaries.
-- [x] **Milestone 13:** Interactive Customer Banking Portal (transfers, deposits, loans, real-time alerts).
-- [x] **Milestone 14:** Admin & Compliance Surveillance Dashboard (Recharts analytics, fraud review, limits).
-- [x] **Milestone 15:** 50,000-transaction high-concurrency benchmark harness and ACID invariant verification.
-- [x] **Milestone 16:** Multi-container Docker Compose orchestration, comprehensive architecture specs, and final review.
-
----
-
 ## Quickstart & Docker Compose Orchestration
 
 ### 1. Launch Multi-Container Environment (Single Command)
