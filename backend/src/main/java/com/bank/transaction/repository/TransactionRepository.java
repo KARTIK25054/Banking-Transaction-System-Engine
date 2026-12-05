@@ -37,6 +37,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
     @Query("SELECT t FROM Transaction t WHERE (t.sourceAccount.id = :accountId OR t.destinationAccount.id = :accountId) AND t.createdAt >= :since ORDER BY t.createdAt DESC")
     List<Transaction> findRecentTransactionsForAccount(@Param("accountId") Long accountId, @Param("since") OffsetDateTime since);
 
+    @Query("SELECT COUNT(t) FROM Transaction t WHERE (t.sourceAccount.id = :accountId OR t.destinationAccount.id = :accountId) AND t.createdAt >= :since")
+    long countRecentTransactionsForAccount(@Param("accountId") Long accountId, @Param("since") OffsetDateTime since);
+
     @Query("SELECT COUNT(t) FROM Transaction t WHERE t.sourceAccount.id = :accountId AND t.type = :type AND t.status = :status AND t.createdAt >= :since")
     long countRecentByAccountAndTypeAndStatus(@Param("accountId") Long accountId, @Param("type") TransactionType type, @Param("status") TransactionStatus status, @Param("since") OffsetDateTime since);
 

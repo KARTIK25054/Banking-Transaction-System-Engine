@@ -49,8 +49,8 @@ public class FrequentDestinationRule implements FraudRule {
                     35,
                     String.format("Rapid consecutive transfers: %d transfers between Account %s and %s in %d minutes",
                             count,
-                            context.getSourceAccount().getAccountNumber(),
-                            context.getDestinationAccount().getAccountNumber(),
+                            com.bank.transaction.service.TransactionLoggingService.maskAccountIdentifier(context.getSourceAccount().getAccountNumber()),
+                            com.bank.transaction.service.TransactionLoggingService.maskAccountIdentifier(context.getDestinationAccount().getAccountNumber()),
                             destinationWindowMinutes)
             );
         }

@@ -19,11 +19,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.util.function.Supplier;
 
 @Service
 public class TransactionServiceImpl implements TransactionService {
@@ -40,6 +43,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final OutboxService outboxService;
     private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
     private TransactionLoggingService loggingService = new TransactionLoggingService();
+    private TransactionTemplate transactionTemplate;
 
     public TransactionServiceImpl(AccountRepository accountRepository,
                                   TransactionRepository transactionRepository,
@@ -64,11 +68,26 @@ public class TransactionServiceImpl implements TransactionService {
         }
     }
 
+    @Autowired(required = false)
+    public void setTransactionManager(PlatformTransactionManager transactionManager) {
+        if (transactionManager != null) {
+            TransactionTemplate tpl = new TransactionTemplate(transactionManager);
+            tpl.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+            this.transactionTemplate = tpl;
+        }
+    }
+
+    private TransactionResponse runInReadCommittedTransaction(Supplier<TransactionResponse> body) {
+        if (transactionTemplate == null) {
+            return body.get();
+        }
+        return transactionTemplate.execute(status -> body.get());
+    }
+
     @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransactionResponse processDeposit(DepositRequest request) {
         String txnId = resolveTransactionId(request.getTransactionId());
-        return idempotencyManager.executeIdempotent(txnId, () -> executeDepositInternal(txnId, request));
+        return idempotencyManager.executeIdempotent(txnId, () -> runInReadCommittedTransaction(() -> executeDepositInternal(txnId, request)));
     }
 
     private TransactionResponse executeDepositInternal(String txnId, DepositRequest request) {
@@ -167,10 +186,9 @@ public class TransactionServiceImpl implements TransactionService {
     }
 
     @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransactionResponse processWithdrawal(WithdrawalRequest request) {
         String txnId = resolveTransactionId(request.getTransactionId());
-        return idempotencyManager.executeIdempotent(txnId, () -> executeWithdrawalInternal(txnId, request));
+        return idempotencyManager.executeIdempotent(txnId, () -> runInReadCommittedTransaction(() -> executeWithdrawalInternal(txnId, request)));
     }
 
     private TransactionResponse executeWithdrawalInternal(String txnId, WithdrawalRequest request) {
@@ -283,10 +301,9 @@ public class TransactionServiceImpl implements TransactionService {
     }
 
     @Override
-    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransactionResponse processTransfer(TransferRequest request) {
         String txnId = resolveTransactionId(request.getTransactionId());
-        return idempotencyManager.executeIdempotent(txnId, () -> executeTransferInternal(txnId, request));
+        return idempotencyManager.executeIdempotent(txnId, () -> runInReadCommittedTransaction(() -> executeTransferInternal(txnId, request)));
     }
 
     private TransactionResponse executeTransferInternal(String txnId, TransferRequest request) {

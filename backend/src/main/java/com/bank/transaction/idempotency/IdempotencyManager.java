@@ -1,11 +1,16 @@
 package com.bank.transaction.idempotency;
 
 import com.bank.transaction.dto.TransactionResponse;
+import com.bank.transaction.exception.DuplicateTransactionException;
 import com.bank.transaction.model.Transaction;
 import com.bank.transaction.repository.TransactionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -25,9 +30,19 @@ public class IdempotencyManager {
 
     private final TransactionRepository transactionRepository;
     private final ConcurrentHashMap<String, ReentrantLock> inFlightLocks = new ConcurrentHashMap<>();
+    private TransactionTemplate readOnlyTemplate;
 
     public IdempotencyManager(TransactionRepository transactionRepository) {
         this.transactionRepository = transactionRepository;
+    }
+
+    @Autowired(required = false)
+    public void setTransactionManager(PlatformTransactionManager transactionManager) {
+        if (transactionManager != null) {
+            TransactionTemplate tpl = new TransactionTemplate(transactionManager);
+            tpl.setReadOnly(true);
+            this.readOnlyTemplate = tpl;
+        }
     }
 
     /**
@@ -35,11 +50,11 @@ public class IdempotencyManager {
      * If transactionId already exists, returns the original result without executing the supplier.
      */
     public TransactionResponse executeIdempotent(String transactionId, Supplier<TransactionResponse> transactionSupplier) {
-        // Fast-path: Check database if already processed
-        Optional<Transaction> existing = transactionRepository.findByTransactionId(transactionId);
+        // Fast-path: Check database if already processed (hydrating lazy account refs inside read-only session)
+        Optional<TransactionResponse> existing = findExisting(transactionId);
         if (existing.isPresent()) {
             log.info("Idempotency HIT: Transaction '{}' already processed. Returning original receipt.", transactionId);
-            return mapExistingToResponse(existing.get(), true);
+            return existing.get();
         }
 
         // Synchronize in-flight concurrent requests with the identical transactionId
@@ -47,14 +62,20 @@ public class IdempotencyManager {
         lock.lock();
         try {
             // Re-check after acquiring lock in case a concurrent thread just committed it
-            existing = transactionRepository.findByTransactionId(transactionId);
+            existing = findExisting(transactionId);
             if (existing.isPresent()) {
                 log.info("Idempotency HIT (post-lock): Transaction '{}' was just committed by another thread.", transactionId);
-                return mapExistingToResponse(existing.get(), true);
+                return existing.get();
             }
 
-            // Execute transaction
-            return transactionSupplier.get();
+            // Execute transaction (commits inside supplier before lock is released)
+            try {
+                return transactionSupplier.get();
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Concurrent duplicate commit race handled safely for transactionId={}", transactionId);
+                return findExisting(transactionId)
+                        .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + transactionId));
+            }
         } finally {
             lock.unlock();
             inFlightLocks.remove(transactionId, lock);
@@ -62,8 +83,13 @@ public class IdempotencyManager {
     }
 
     public Optional<TransactionResponse> findExisting(String transactionId) {
-        return transactionRepository.findByTransactionId(transactionId)
-                .map(tx -> mapExistingToResponse(tx, true));
+        if (readOnlyTemplate == null) {
+            return transactionRepository.findByTransactionId(transactionId)
+                    .map(tx -> mapExistingToResponse(tx, true));
+        }
+        return readOnlyTemplate.execute(status ->
+                transactionRepository.findByTransactionId(transactionId)
+                        .map(tx -> mapExistingToResponse(tx, true)));
     }
 
     private TransactionResponse mapExistingToResponse(Transaction tx, boolean duplicate) {

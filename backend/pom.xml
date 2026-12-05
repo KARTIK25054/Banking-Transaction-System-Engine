@@ -22,6 +22,7 @@
         <testcontainers.version>1.20.2</testcontainers.version>
         <jacoco.version>0.8.12</jacoco.version>
         <logstash-logback-encoder.version>8.0</logstash-logback-encoder.version>
+        <excludedGroups>benchmark</excludedGroups>
         <argLine/>
     </properties>
 
@@ -155,6 +156,7 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <excludedGroups>${excludedGroups}</excludedGroups>
                     <argLine>@{argLine} -javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.jar -XX:+EnableDynamicAgentLoading</argLine>
                 </configuration>
             </plugin>

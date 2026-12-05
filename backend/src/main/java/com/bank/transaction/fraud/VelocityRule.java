@@ -38,7 +38,7 @@ public class VelocityRule implements FraudRule {
         }
 
         OffsetDateTime since = OffsetDateTime.now().minusSeconds(windowSeconds);
-        long count = transactionRepository.findRecentTransactionsForAccount(accountId, since).size();
+        long count = transactionRepository.countRecentTransactionsForAccount(accountId, since);
 
         if (count >= velocityThreshold) {
             return FraudRuleResult.trigger(
