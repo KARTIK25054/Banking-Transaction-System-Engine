@@ -7,6 +7,8 @@ import com.bank.transaction.dto.branch.BranchRequests;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
 import com.bank.transaction.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ import java.util.stream.Collectors;
 @Service
 public class ApprovalService {
 
+    private static final Logger log = LoggerFactory.getLogger(ApprovalService.class);
     private static final Set<String> ALLOWED_STATUSES = Set.of(
             "PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED", "ESCALATED", "CANCELLED"
     );
@@ -208,6 +211,9 @@ public class ApprovalService {
         entity.setSubmittedNotes(req.getNotes().trim());
         entity.setSupportingDocRef(req.getSupportingDocRef());
         BranchApprovalRequest saved = branchApprovalRepository.save(entity);
+        log.info("Branch approval request created: ref={}, type={}, branch={}, actor={}, account={}",
+                saved.getApprovalRef(), saved.getRequestType(), branch.getBranchCode(),
+                username, TransactionLoggingService.maskAccountIdentifier(saved.getAccountNumber()));
 
         accessService.recordAudit(branch, actor, "APPROVAL_REQUEST_CREATED", entity.getTargetEntityType(),
                 saved.getApprovalRef(), "SUCCESS", req.getNotes(),

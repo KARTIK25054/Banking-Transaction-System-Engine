@@ -14,6 +14,7 @@ import com.bank.transaction.repository.TransactionRepository;
 import com.bank.transaction.security.CustomerOwnershipGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +39,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final com.bank.transaction.fraud.FraudDetectionEngine fraudDetectionEngine;
     private final OutboxService outboxService;
     private final CustomerOwnershipGuard ownershipGuard = new CustomerOwnershipGuard();
+    private TransactionLoggingService loggingService = new TransactionLoggingService();
 
     public TransactionServiceImpl(AccountRepository accountRepository,
                                   TransactionRepository transactionRepository,
@@ -55,6 +57,13 @@ public class TransactionServiceImpl implements TransactionService {
         this.outboxService = outboxService;
     }
 
+    @Autowired(required = false)
+    public void setLoggingService(TransactionLoggingService loggingService) {
+        if (loggingService != null) {
+            this.loggingService = loggingService;
+        }
+    }
+
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public TransactionResponse processDeposit(DepositRequest request) {
@@ -64,83 +73,97 @@ public class TransactionServiceImpl implements TransactionService {
 
     private TransactionResponse executeDepositInternal(String txnId, DepositRequest request) {
         long startTime = System.currentTimeMillis();
-        log.info("Processing DEPOSIT [txnId={}, account={}, amount={}]", txnId, request.getAccountNumber(), request.getAmount());
+        try (AutoCloseable ignored = loggingService.bindTransactionContext(txnId, TransactionType.DEPOSIT.name(), null)) {
+            loggingService.logRequestReceived(txnId, TransactionType.DEPOSIT.name(), null, request.getAccountNumber(), request.getAmount());
 
-        // Acquire exclusive pessimistic write lock (SELECT ... FOR UPDATE) on the account row
-        Account account = accountRepository.findByAccountNumberWithPessimisticLock(request.getAccountNumber())
-                .orElseThrow(() -> {
-                    auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Account not found: " + request.getAccountNumber(), null);
-                    return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
-                });
+            // Acquire exclusive pessimistic write lock (SELECT ... FOR UPDATE) on the account row
+            Account account = accountRepository.findByAccountNumberWithPessimisticLock(request.getAccountNumber())
+                    .orElseThrow(() -> {
+                        auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Account not found: " + TransactionLoggingService.maskAccountIdentifier(request.getAccountNumber()), null);
+                        loggingService.logTransactionFailure(txnId, TransactionType.DEPOSIT.name(), null, request.getAccountNumber(),
+                                request.getAmount(), System.currentTimeMillis() - startTime, "ACCOUNT_NOT_FOUND", "Target account not found", false);
+                        return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
+                    });
 
-        ownershipGuard.assertAccountOwnership(account);
-        validateAccountActive(account, txnId);
-        validateAmountPositive(request.getAmount(), txnId, account.getId());
+            ownershipGuard.assertAccountOwnership(account);
+            validateAccountActive(account, txnId, TransactionType.DEPOSIT.name(), startTime, request.getAmount());
+            validateAmountPositive(request.getAmount(), txnId, account.getId(), TransactionType.DEPOSIT.name(), startTime);
+            loggingService.logValidationResult(txnId, TransactionType.DEPOSIT.name(), true, "Request and account validated");
+            loggingService.logProcessingStarted(txnId, TransactionType.DEPOSIT.name(), null, account.getAccountNumber(), request.getAmount());
 
-        // Atomically credit balance
-        BigDecimal newBalance = account.getBalance().add(request.getAmount());
-        account.setBalance(newBalance);
-        accountRepository.save(account);
+            // Atomically credit balance
+            BigDecimal newBalance = account.getBalance().add(request.getAmount());
+            account.setBalance(newBalance);
+            accountRepository.save(account);
+            loggingService.logLedgerUpdateOutcome(txnId, TransactionType.DEPOSIT.name(), null, account.getAccountNumber(), request.getAmount());
 
-        // Record successful transaction
-        Transaction transaction = new Transaction(
-                txnId,
-                TransactionType.DEPOSIT,
-                null,
-                account,
-                request.getAmount(),
-                request.getInitiatedBy()
-        );
-        try {
-            transaction = transactionRepository.save(transaction);
-        } catch (DataIntegrityViolationException ex) {
-            log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
-            return idempotencyManager.findExisting(txnId)
-                    .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
-        }
+            // Record successful transaction
+            Transaction transaction = new Transaction(
+                    txnId,
+                    TransactionType.DEPOSIT,
+                    null,
+                    account,
+                    request.getAmount(),
+                    request.getInitiatedBy()
+            );
+            try {
+                transaction = transactionRepository.save(transaction);
+                loggingService.logDatabaseOperationOutcome(txnId, TransactionType.DEPOSIT.name(), "TRANSACTION_SAVE", true);
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
+                return idempotencyManager.findExisting(txnId)
+                        .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
+            }
 
-        long duration = System.currentTimeMillis() - startTime;
-        auditService.recordAudit(txnId, account.getId(), "DEPOSIT", "SUCCESS", duration);
-        RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
-                new com.bank.transaction.fraud.FraudEvaluationContext(txnId, null, account, TransactionType.DEPOSIT, request.getAmount(), request.getInitiatedBy())
-        );
+            long duration = System.currentTimeMillis() - startTime;
+            auditService.recordAudit(txnId, account.getId(), "DEPOSIT", "SUCCESS", duration);
+            RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
+                    new com.bank.transaction.fraud.FraudEvaluationContext(txnId, null, account, TransactionType.DEPOSIT, request.getAmount(), request.getInitiatedBy())
+            );
 
-        Long customerUserId = (account.getCustomer() != null && account.getCustomer().getUser() != null)
-                ? account.getCustomer().getUser().getId() : null;
-        String customerUsername = (account.getCustomer() != null && account.getCustomer().getUser() != null)
-                ? account.getCustomer().getUser().getUsername() : null;
+            Long customerUserId = (account.getCustomer() != null && account.getCustomer().getUser() != null)
+                    ? account.getCustomer().getUser().getId() : null;
+            String customerUsername = (account.getCustomer() != null && account.getCustomer().getUser() != null)
+                    ? account.getCustomer().getUser().getUsername() : null;
 
-        outboxService.publishNotificationEvent(new NotificationEvent(
-                "TRANSACTION_DEPOSIT",
-                txnId,
-                account.getAccountNumber(),
-                customerUserId,
-                customerUsername,
-                request.getAmount(),
-                "Deposit Successful",
-                String.format("₹%s deposited to account %s. New balance: ₹%s",
-                        request.getAmount().toPlainString(), account.getAccountNumber(), newBalance.toPlainString()),
-                "SUCCESS"
-        ));
-
-        if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
             outboxService.publishNotificationEvent(new NotificationEvent(
-                    "FRAUD_ALERT_RAISED",
+                    "TRANSACTION_DEPOSIT",
                     txnId,
                     account.getAccountNumber(),
                     customerUserId,
                     customerUsername,
                     request.getAmount(),
-                    "High Risk Deposit Flagged",
-                    String.format("Deposit %s on account %s flagged as %s risk (Score: %d)",
-                            txnId, account.getAccountNumber(), assessment.getRiskLevel(), assessment.getRiskScore()),
-                    "CRITICAL"
+                    "Deposit Successful",
+                    String.format("₹%s deposited to account %s. New balance: ₹%s",
+                            request.getAmount().toPlainString(), account.getAccountNumber(), newBalance.toPlainString()),
+                    "SUCCESS"
             ));
+
+            if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
+                outboxService.publishNotificationEvent(new NotificationEvent(
+                        "FRAUD_ALERT_RAISED",
+                        txnId,
+                        account.getAccountNumber(),
+                        customerUserId,
+                        customerUsername,
+                        request.getAmount(),
+                        "High Risk Deposit Flagged",
+                        String.format("Deposit %s on account %s flagged as %s risk (Score: %d)",
+                                txnId, TransactionLoggingService.maskAccountIdentifier(account.getAccountNumber()),
+                                assessment.getRiskLevel(), assessment.getRiskScore()),
+                        "CRITICAL"
+                ));
+            }
+
+            loggingService.scheduleCommitAwareOutcomeLog(txnId, TransactionType.DEPOSIT.name(), null,
+                    account.getAccountNumber(), request.getAmount(), duration);
+
+            return mapToResponse(transaction, null, newBalance);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Unexpected error logging transaction context", ex);
         }
-
-        log.info("Deposit successful [txnId={}, account={}, newBalance={}]", txnId, account.getAccountNumber(), newBalance);
-
-        return mapToResponse(transaction, null, newBalance);
     }
 
     @Override
@@ -152,93 +175,111 @@ public class TransactionServiceImpl implements TransactionService {
 
     private TransactionResponse executeWithdrawalInternal(String txnId, WithdrawalRequest request) {
         long startTime = System.currentTimeMillis();
-        log.info("Processing WITHDRAWAL [txnId={}, account={}, amount={}]", txnId, request.getAccountNumber(), request.getAmount());
+        try (AutoCloseable ignored = loggingService.bindTransactionContext(txnId, TransactionType.WITHDRAWAL.name(), null)) {
+            loggingService.logRequestReceived(txnId, TransactionType.WITHDRAWAL.name(), request.getAccountNumber(), null, request.getAmount());
 
-        // Acquire exclusive pessimistic write lock (SELECT ... FOR UPDATE) on the account row
-        Account account = accountRepository.findByAccountNumberWithPessimisticLock(request.getAccountNumber())
-                .orElseThrow(() -> {
-                    auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Account not found: " + request.getAccountNumber(), null);
-                    return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
-                });
+            // Acquire exclusive pessimistic write lock (SELECT ... FOR UPDATE) on the account row
+            Account account = accountRepository.findByAccountNumberWithPessimisticLock(request.getAccountNumber())
+                    .orElseThrow(() -> {
+                        auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Account not found: " + TransactionLoggingService.maskAccountIdentifier(request.getAccountNumber()), null);
+                        loggingService.logTransactionFailure(txnId, TransactionType.WITHDRAWAL.name(), request.getAccountNumber(), null,
+                                request.getAmount(), System.currentTimeMillis() - startTime, "ACCOUNT_NOT_FOUND", "Source account not found", false);
+                        return new AccountNotFoundException("Account not found with number: " + request.getAccountNumber());
+                    });
 
-        ownershipGuard.assertAccountOwnership(account);
-        validateAccountActive(account, txnId);
-        validateAmountPositive(request.getAmount(), txnId, account.getId());
-        validateTransactionLimits(account, request.getAmount(), txnId);
+            ownershipGuard.assertAccountOwnership(account);
+            validateAccountActive(account, txnId, TransactionType.WITHDRAWAL.name(), startTime, request.getAmount());
+            validateAmountPositive(request.getAmount(), txnId, account.getId(), TransactionType.WITHDRAWAL.name(), startTime);
+            validateTransactionLimits(account, request.getAmount(), txnId, TransactionType.WITHDRAWAL.name(), startTime);
+            loggingService.logValidationResult(txnId, TransactionType.WITHDRAWAL.name(), true, "Request, account, and limits validated");
 
-        // Verify sufficient balance under row-level lock
-        if (account.getBalance().compareTo(request.getAmount()) < 0) {
-            String failureReason = String.format("Insufficient funds. Available: ₹%s, Requested: ₹%s",
-                    account.getBalance().toPlainString(), request.getAmount().toPlainString());
-            auditService.recordFailure(txnId, account.getId(), "INSUFFICIENT_BALANCE", failureReason, null);
-            auditService.recordAudit(txnId, account.getId(), "WITHDRAWAL", "FAILED", System.currentTimeMillis() - startTime);
-            throw new InsufficientBalanceException(failureReason);
-        }
+            // Verify sufficient balance under row-level lock
+            if (account.getBalance().compareTo(request.getAmount()) < 0) {
+                String failureReason = String.format("Insufficient funds. Available: ₹%s, Requested: ₹%s",
+                        account.getBalance().toPlainString(), request.getAmount().toPlainString());
+                long failDuration = System.currentTimeMillis() - startTime;
+                auditService.recordFailure(txnId, account.getId(), "INSUFFICIENT_BALANCE", failureReason, null);
+                auditService.recordAudit(txnId, account.getId(), "WITHDRAWAL", "FAILED", failDuration);
+                loggingService.logTransactionFailure(txnId, TransactionType.WITHDRAWAL.name(), account.getAccountNumber(), null,
+                        request.getAmount(), failDuration, "INSUFFICIENT_BALANCE", failureReason, false);
+                throw new InsufficientBalanceException(failureReason);
+            }
 
-        // Atomically debit balance
-        BigDecimal newBalance = account.getBalance().subtract(request.getAmount());
-        account.setBalance(newBalance);
-        accountRepository.save(account);
+            loggingService.logProcessingStarted(txnId, TransactionType.WITHDRAWAL.name(), account.getAccountNumber(), null, request.getAmount());
 
-        // Record successful transaction
-        Transaction transaction = new Transaction(
-                txnId,
-                TransactionType.WITHDRAWAL,
-                account,
-                null,
-                request.getAmount(),
-                request.getInitiatedBy()
-        );
-        try {
-            transaction = transactionRepository.save(transaction);
-        } catch (DataIntegrityViolationException ex) {
-            log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
-            return idempotencyManager.findExisting(txnId)
-                    .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
-        }
+            // Atomically debit balance
+            BigDecimal newBalance = account.getBalance().subtract(request.getAmount());
+            account.setBalance(newBalance);
+            accountRepository.save(account);
+            loggingService.logLedgerUpdateOutcome(txnId, TransactionType.WITHDRAWAL.name(), account.getAccountNumber(), null, request.getAmount());
 
-        long duration = System.currentTimeMillis() - startTime;
-        auditService.recordAudit(txnId, account.getId(), "WITHDRAWAL", "SUCCESS", duration);
-        RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
-                new com.bank.transaction.fraud.FraudEvaluationContext(txnId, account, null, TransactionType.WITHDRAWAL, request.getAmount(), request.getInitiatedBy())
-        );
+            // Record successful transaction
+            Transaction transaction = new Transaction(
+                    txnId,
+                    TransactionType.WITHDRAWAL,
+                    account,
+                    null,
+                    request.getAmount(),
+                    request.getInitiatedBy()
+            );
+            try {
+                transaction = transactionRepository.save(transaction);
+                loggingService.logDatabaseOperationOutcome(txnId, TransactionType.WITHDRAWAL.name(), "TRANSACTION_SAVE", true);
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
+                return idempotencyManager.findExisting(txnId)
+                        .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
+            }
 
-        Long customerUserId = (account.getCustomer() != null && account.getCustomer().getUser() != null)
-                ? account.getCustomer().getUser().getId() : null;
-        String customerUsername = (account.getCustomer() != null && account.getCustomer().getUser() != null)
-                ? account.getCustomer().getUser().getUsername() : null;
+            long duration = System.currentTimeMillis() - startTime;
+            auditService.recordAudit(txnId, account.getId(), "WITHDRAWAL", "SUCCESS", duration);
+            RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
+                    new com.bank.transaction.fraud.FraudEvaluationContext(txnId, account, null, TransactionType.WITHDRAWAL, request.getAmount(), request.getInitiatedBy())
+            );
 
-        outboxService.publishNotificationEvent(new NotificationEvent(
-                "TRANSACTION_WITHDRAWAL",
-                txnId,
-                account.getAccountNumber(),
-                customerUserId,
-                customerUsername,
-                request.getAmount(),
-                "Withdrawal Debited",
-                String.format("₹%s withdrawn from account %s. New balance: ₹%s",
-                        request.getAmount().toPlainString(), account.getAccountNumber(), newBalance.toPlainString()),
-                "INFO"
-        ));
+            Long customerUserId = (account.getCustomer() != null && account.getCustomer().getUser() != null)
+                    ? account.getCustomer().getUser().getId() : null;
+            String customerUsername = (account.getCustomer() != null && account.getCustomer().getUser() != null)
+                    ? account.getCustomer().getUser().getUsername() : null;
 
-        if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
             outboxService.publishNotificationEvent(new NotificationEvent(
-                    "FRAUD_ALERT_RAISED",
+                    "TRANSACTION_WITHDRAWAL",
                     txnId,
                     account.getAccountNumber(),
                     customerUserId,
                     customerUsername,
                     request.getAmount(),
-                    "High Risk Withdrawal Flagged",
-                    String.format("Withdrawal %s on account %s flagged as %s risk (Score: %d)",
-                            txnId, account.getAccountNumber(), assessment.getRiskLevel(), assessment.getRiskScore()),
-                    "CRITICAL"
+                    "Withdrawal Debited",
+                    String.format("₹%s withdrawn from account %s. New balance: ₹%s",
+                            request.getAmount().toPlainString(), account.getAccountNumber(), newBalance.toPlainString()),
+                    "INFO"
             ));
+
+            if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
+                outboxService.publishNotificationEvent(new NotificationEvent(
+                        "FRAUD_ALERT_RAISED",
+                        txnId,
+                        account.getAccountNumber(),
+                        customerUserId,
+                        customerUsername,
+                        request.getAmount(),
+                        "High Risk Withdrawal Flagged",
+                        String.format("Withdrawal %s on account %s flagged as %s risk (Score: %d)",
+                                txnId, TransactionLoggingService.maskAccountIdentifier(account.getAccountNumber()),
+                                assessment.getRiskLevel(), assessment.getRiskScore()),
+                        "CRITICAL"
+                ));
+            }
+
+            loggingService.scheduleCommitAwareOutcomeLog(txnId, TransactionType.WITHDRAWAL.name(), account.getAccountNumber(),
+                    null, request.getAmount(), duration);
+
+            return mapToResponse(transaction, newBalance, null);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Unexpected error logging transaction context", ex);
         }
-
-        log.info("Withdrawal successful [txnId={}, account={}, newBalance={}]", txnId, account.getAccountNumber(), newBalance);
-
-        return mapToResponse(transaction, newBalance, null);
     }
 
     @Override
@@ -250,149 +291,168 @@ public class TransactionServiceImpl implements TransactionService {
 
     private TransactionResponse executeTransferInternal(String txnId, TransferRequest request) {
         long startTime = System.currentTimeMillis();
-        log.info("Processing TRANSFER [txnId={}, from={}, to={}, amount={}]",
-                txnId, request.getSourceAccountNumber(), request.getDestinationAccountNumber(), request.getAmount());
+        try (AutoCloseable ignored = loggingService.bindTransactionContext(txnId, "FUND_TRANSFER", null)) {
+            loggingService.logRequestReceived(txnId, "FUND_TRANSFER", request.getSourceAccountNumber(), request.getDestinationAccountNumber(), request.getAmount());
 
-        if (request.getSourceAccountNumber().equals(request.getDestinationAccountNumber())) {
-            auditService.recordFailure(txnId, null, "INVALID_TRANSACTION", "Source and destination accounts must be different", null);
-            throw new InvalidTransactionException("Cannot transfer money to the same account");
-        }
+            if (request.getSourceAccountNumber().equals(request.getDestinationAccountNumber())) {
+                auditService.recordFailure(txnId, null, "INVALID_TRANSACTION", "Source and destination accounts must be different", null);
+                loggingService.logTransactionFailure(txnId, "FUND_TRANSFER", request.getSourceAccountNumber(), request.getDestinationAccountNumber(),
+                        request.getAmount(), System.currentTimeMillis() - startTime, "INVALID_TRANSACTION", "Source and destination accounts must be different", false);
+                throw new InvalidTransactionException("Cannot transfer money to the same account");
+            }
 
-        // Preliminary existence check to fetch IDs without loading entities into JPA persistence context
-        Long sourceId = accountRepository.findIdByAccountNumber(request.getSourceAccountNumber())
-                .orElseThrow(() -> {
-                    auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Source account not found: " + request.getSourceAccountNumber(), null);
-                    return new AccountNotFoundException("Source account not found: " + request.getSourceAccountNumber());
-                });
+            // Preliminary existence check to fetch IDs without loading entities into JPA persistence context
+            Long sourceId = accountRepository.findIdByAccountNumber(request.getSourceAccountNumber())
+                    .orElseThrow(() -> {
+                        auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Source account not found: " + TransactionLoggingService.maskAccountIdentifier(request.getSourceAccountNumber()), null);
+                        loggingService.logTransactionFailure(txnId, "FUND_TRANSFER", request.getSourceAccountNumber(), request.getDestinationAccountNumber(),
+                                request.getAmount(), System.currentTimeMillis() - startTime, "ACCOUNT_NOT_FOUND", "Source account not found", false);
+                        return new AccountNotFoundException("Source account not found: " + request.getSourceAccountNumber());
+                    });
 
-        Long destId = accountRepository.findIdByAccountNumber(request.getDestinationAccountNumber())
-                .orElseThrow(() -> {
-                    auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Destination account not found: " + request.getDestinationAccountNumber(), null);
-                    return new AccountNotFoundException("Destination account not found: " + request.getDestinationAccountNumber());
-                });
+            Long destId = accountRepository.findIdByAccountNumber(request.getDestinationAccountNumber())
+                    .orElseThrow(() -> {
+                        auditService.recordFailure(txnId, null, "ACCOUNT_NOT_FOUND", "Destination account not found: " + TransactionLoggingService.maskAccountIdentifier(request.getDestinationAccountNumber()), null);
+                        loggingService.logTransactionFailure(txnId, "FUND_TRANSFER", request.getSourceAccountNumber(), request.getDestinationAccountNumber(),
+                                request.getAmount(), System.currentTimeMillis() - startTime, "ACCOUNT_NOT_FOUND", "Destination account not found", false);
+                        return new AccountNotFoundException("Destination account not found: " + request.getDestinationAccountNumber());
+                    });
 
-        // ==============================================================================
-        // DETERMINISTIC LOCKING STRATEGY TO PREVENT DEADLOCKS
-        // Always acquire locks in ascending order of Account ID: lower ID first, higher ID second.
-        // Guarantees no circular wait condition can ever occur between concurrent transfers.
-        // ==============================================================================
-        Long lowerId = Math.min(sourceId, destId);
-        Long higherId = Math.max(sourceId, destId);
+            // ==============================================================================
+            // DETERMINISTIC LOCKING STRATEGY TO PREVENT DEADLOCKS
+            // Always acquire locks in ascending order of Account ID: lower ID first, higher ID second.
+            // Guarantees no circular wait condition can ever occur between concurrent transfers.
+            // ==============================================================================
+            Long lowerId = Math.min(sourceId, destId);
+            Long higherId = Math.max(sourceId, destId);
 
-        Account firstLocked = accountRepository.findByIdWithPessimisticLock(lowerId)
-                .orElseThrow(() -> new AccountNotFoundException("Account locked not found: ID " + lowerId));
-        Account secondLocked = accountRepository.findByIdWithPessimisticLock(higherId)
-                .orElseThrow(() -> new AccountNotFoundException("Account locked not found: ID " + higherId));
+            Account firstLocked = accountRepository.findByIdWithPessimisticLock(lowerId)
+                    .orElseThrow(() -> new AccountNotFoundException("Account locked not found: ID " + lowerId));
+            Account secondLocked = accountRepository.findByIdWithPessimisticLock(higherId)
+                    .orElseThrow(() -> new AccountNotFoundException("Account locked not found: ID " + higherId));
 
-        Account sourceAccount = sourceId.equals(lowerId) ? firstLocked : secondLocked;
-        Account destinationAccount = destId.equals(lowerId) ? firstLocked : secondLocked;
+            Account sourceAccount = sourceId.equals(lowerId) ? firstLocked : secondLocked;
+            Account destinationAccount = destId.equals(lowerId) ? firstLocked : secondLocked;
 
-        ownershipGuard.assertAccountOwnership(sourceAccount);
-        validateAccountActive(sourceAccount, txnId);
-        validateAccountActive(destinationAccount, txnId);
-        validateAmountPositive(request.getAmount(), txnId, sourceAccount.getId());
-        validateTransactionLimits(sourceAccount, request.getAmount(), txnId);
+            ownershipGuard.assertAccountOwnership(sourceAccount);
+            validateAccountActive(sourceAccount, txnId, "FUND_TRANSFER", startTime, request.getAmount());
+            validateAccountActive(destinationAccount, txnId, "FUND_TRANSFER", startTime, request.getAmount());
+            validateAmountPositive(request.getAmount(), txnId, sourceAccount.getId(), "FUND_TRANSFER", startTime);
+            validateTransactionLimits(sourceAccount, request.getAmount(), txnId, "FUND_TRANSFER", startTime);
+            loggingService.logValidationResult(txnId, "FUND_TRANSFER", true, "Transfer accounts, ownership, and limits validated");
 
-        // Verify sufficient balance under row-level lock
-        if (sourceAccount.getBalance().compareTo(request.getAmount()) < 0) {
-            String failureReason = String.format("Insufficient funds for transfer. Available: ₹%s, Requested: ₹%s",
-                    sourceAccount.getBalance().toPlainString(), request.getAmount().toPlainString());
-            auditService.recordFailure(txnId, sourceAccount.getId(), "INSUFFICIENT_BALANCE", failureReason, null);
-            auditService.recordAudit(txnId, sourceAccount.getId(), "TRANSFER", "FAILED", System.currentTimeMillis() - startTime);
-            throw new InsufficientBalanceException(failureReason);
-        }
+            // Verify sufficient balance under row-level lock
+            if (sourceAccount.getBalance().compareTo(request.getAmount()) < 0) {
+                String failureReason = String.format("Insufficient funds for transfer. Available: ₹%s, Requested: ₹%s",
+                        sourceAccount.getBalance().toPlainString(), request.getAmount().toPlainString());
+                long failDuration = System.currentTimeMillis() - startTime;
+                auditService.recordFailure(txnId, sourceAccount.getId(), "INSUFFICIENT_BALANCE", failureReason, null);
+                auditService.recordAudit(txnId, sourceAccount.getId(), "TRANSFER", "FAILED", failDuration);
+                loggingService.logTransactionFailure(txnId, "FUND_TRANSFER", sourceAccount.getAccountNumber(), destinationAccount.getAccountNumber(),
+                        request.getAmount(), failDuration, "INSUFFICIENT_BALANCE", failureReason, false);
+                throw new InsufficientBalanceException(failureReason);
+            }
 
-        // Atomically update balances
-        BigDecimal sourceNewBalance = sourceAccount.getBalance().subtract(request.getAmount());
-        BigDecimal destNewBalance = destinationAccount.getBalance().add(request.getAmount());
+            loggingService.logProcessingStarted(txnId, "FUND_TRANSFER", sourceAccount.getAccountNumber(), destinationAccount.getAccountNumber(), request.getAmount());
 
-        sourceAccount.setBalance(sourceNewBalance);
-        destinationAccount.setBalance(destNewBalance);
+            // Atomically update balances
+            BigDecimal sourceNewBalance = sourceAccount.getBalance().subtract(request.getAmount());
+            BigDecimal destNewBalance = destinationAccount.getBalance().add(request.getAmount());
 
-        accountRepository.save(sourceAccount);
-        accountRepository.save(destinationAccount);
+            sourceAccount.setBalance(sourceNewBalance);
+            destinationAccount.setBalance(destNewBalance);
 
-        // Record successful transfer transaction
-        Transaction transaction = new Transaction(
-                txnId,
-                TransactionType.TRANSFER,
-                sourceAccount,
-                destinationAccount,
-                request.getAmount(),
-                request.getInitiatedBy()
-        );
-        try {
-            transaction = transactionRepository.save(transaction);
-        } catch (DataIntegrityViolationException ex) {
-            log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
-            return idempotencyManager.findExisting(txnId)
-                    .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
-        }
+            accountRepository.save(sourceAccount);
+            accountRepository.save(destinationAccount);
+            loggingService.logLedgerUpdateOutcome(txnId, "FUND_TRANSFER", sourceAccount.getAccountNumber(), destinationAccount.getAccountNumber(), request.getAmount());
 
-        long duration = System.currentTimeMillis() - startTime;
-        auditService.recordAudit(txnId, sourceAccount.getId(), "TRANSFER", "SUCCESS", duration);
-        RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
-                new com.bank.transaction.fraud.FraudEvaluationContext(txnId, sourceAccount, destinationAccount, TransactionType.TRANSFER, request.getAmount(), request.getInitiatedBy())
-        );
+            // Record successful transfer transaction
+            Transaction transaction = new Transaction(
+                    txnId,
+                    TransactionType.TRANSFER,
+                    sourceAccount,
+                    destinationAccount,
+                    request.getAmount(),
+                    request.getInitiatedBy()
+            );
+            try {
+                transaction = transactionRepository.save(transaction);
+                loggingService.logDatabaseOperationOutcome(txnId, "FUND_TRANSFER", "TRANSACTION_SAVE", true);
+            } catch (DataIntegrityViolationException ex) {
+                log.warn("Database unique constraint triggered for duplicate transactionId: {}", txnId);
+                return idempotencyManager.findExisting(txnId)
+                        .orElseThrow(() -> new DuplicateTransactionException("Duplicate transaction request for ID: " + txnId));
+            }
 
-        Long srcUserId = (sourceAccount.getCustomer() != null && sourceAccount.getCustomer().getUser() != null)
-                ? sourceAccount.getCustomer().getUser().getId() : null;
-        String srcUsername = (sourceAccount.getCustomer() != null && sourceAccount.getCustomer().getUser() != null)
-                ? sourceAccount.getCustomer().getUser().getUsername() : null;
+            long duration = System.currentTimeMillis() - startTime;
+            auditService.recordAudit(txnId, sourceAccount.getId(), "TRANSFER", "SUCCESS", duration);
+            RiskAssessment assessment = fraudDetectionEngine.evaluateTransaction(
+                    new com.bank.transaction.fraud.FraudEvaluationContext(txnId, sourceAccount, destinationAccount, TransactionType.TRANSFER, request.getAmount(), request.getInitiatedBy())
+            );
 
-        Long destUserId = (destinationAccount.getCustomer() != null && destinationAccount.getCustomer().getUser() != null)
-                ? destinationAccount.getCustomer().getUser().getId() : null;
-        String destUsername = (destinationAccount.getCustomer() != null && destinationAccount.getCustomer().getUser() != null)
-                ? destinationAccount.getCustomer().getUser().getUsername() : null;
+            Long srcUserId = (sourceAccount.getCustomer() != null && sourceAccount.getCustomer().getUser() != null)
+                    ? sourceAccount.getCustomer().getUser().getId() : null;
+            String srcUsername = (sourceAccount.getCustomer() != null && sourceAccount.getCustomer().getUser() != null)
+                    ? sourceAccount.getCustomer().getUser().getUsername() : null;
 
-        // Debit event for sender account
-        outboxService.publishNotificationEvent(new NotificationEvent(
-                "TRANSACTION_TRANSFER_DEBIT",
-                txnId,
-                sourceAccount.getAccountNumber(),
-                srcUserId,
-                srcUsername,
-                request.getAmount(),
-                "Fund Transfer Sent",
-                String.format("Transferred ₹%s to account %s. Remaining balance: ₹%s",
-                        request.getAmount().toPlainString(), destinationAccount.getAccountNumber(), sourceNewBalance.toPlainString()),
-                "INFO"
-        ));
+            Long destUserId = (destinationAccount.getCustomer() != null && destinationAccount.getCustomer().getUser() != null)
+                    ? destinationAccount.getCustomer().getUser().getId() : null;
+            String destUsername = (destinationAccount.getCustomer() != null && destinationAccount.getCustomer().getUser() != null)
+                    ? destinationAccount.getCustomer().getUser().getUsername() : null;
 
-        // Credit event for recipient account
-        outboxService.publishNotificationEvent(new NotificationEvent(
-                "TRANSACTION_TRANSFER_CREDIT",
-                txnId,
-                destinationAccount.getAccountNumber(),
-                destUserId,
-                destUsername,
-                request.getAmount(),
-                "Fund Transfer Received",
-                String.format("Received ₹%s from account %s. New balance: ₹%s",
-                        request.getAmount().toPlainString(), sourceAccount.getAccountNumber(), destNewBalance.toPlainString()),
-                "SUCCESS"
-        ));
-
-        if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
+            // Debit event for sender account
             outboxService.publishNotificationEvent(new NotificationEvent(
-                    "FRAUD_ALERT_RAISED",
+                    "TRANSACTION_TRANSFER_DEBIT",
                     txnId,
                     sourceAccount.getAccountNumber(),
                     srcUserId,
                     srcUsername,
                     request.getAmount(),
-                    "High Risk Transfer Flagged",
-                    String.format("Transfer %s from account %s flagged as %s risk (Score: %d)",
-                            txnId, sourceAccount.getAccountNumber(), assessment.getRiskLevel(), assessment.getRiskScore()),
-                    "CRITICAL"
+                    "Fund Transfer Sent",
+                    String.format("Transferred ₹%s to account %s. Remaining balance: ₹%s",
+                            request.getAmount().toPlainString(), destinationAccount.getAccountNumber(), sourceNewBalance.toPlainString()),
+                    "INFO"
             ));
+
+            // Credit event for recipient account
+            outboxService.publishNotificationEvent(new NotificationEvent(
+                    "TRANSACTION_TRANSFER_CREDIT",
+                    txnId,
+                    destinationAccount.getAccountNumber(),
+                    destUserId,
+                    destUsername,
+                    request.getAmount(),
+                    "Fund Transfer Received",
+                    String.format("Received ₹%s from account %s. New balance: ₹%s",
+                            request.getAmount().toPlainString(), sourceAccount.getAccountNumber(), destNewBalance.toPlainString()),
+                    "SUCCESS"
+            ));
+
+            if (assessment != null && (assessment.getRiskLevel() == RiskLevel.HIGH || assessment.getRiskLevel() == RiskLevel.CRITICAL)) {
+                outboxService.publishNotificationEvent(new NotificationEvent(
+                        "FRAUD_ALERT_RAISED",
+                        txnId,
+                        sourceAccount.getAccountNumber(),
+                        srcUserId,
+                        srcUsername,
+                        request.getAmount(),
+                        "High Risk Transfer Flagged",
+                        String.format("Transfer %s from account %s flagged as %s risk (Score: %d)",
+                                txnId, TransactionLoggingService.maskAccountIdentifier(sourceAccount.getAccountNumber()),
+                                assessment.getRiskLevel(), assessment.getRiskScore()),
+                        "CRITICAL"
+                ));
+            }
+
+            loggingService.scheduleCommitAwareOutcomeLog(txnId, "FUND_TRANSFER", sourceAccount.getAccountNumber(),
+                    destinationAccount.getAccountNumber(), request.getAmount(), duration);
+
+            return mapToResponse(transaction, sourceNewBalance, destNewBalance);
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Unexpected error logging transaction context", ex);
         }
-
-        log.info("Transfer successful [txnId={}, from={}, to={}, amount={}, sourceBalance={}, destBalance={}]",
-                txnId, sourceAccount.getAccountNumber(), destinationAccount.getAccountNumber(),
-                request.getAmount(), sourceNewBalance, destNewBalance);
-
-        return mapToResponse(transaction, sourceNewBalance, destNewBalance);
     }
 
     @Override
@@ -416,33 +476,40 @@ public class TransactionServiceImpl implements TransactionService {
         ).map(tx -> mapToResponse(tx, null, null));
     }
 
-    private void validateAccountActive(Account account, String txnId) {
+    private void validateAccountActive(Account account, String txnId, String txnType, long startTime, BigDecimal amount) {
         if (account.getStatus() == AccountStatus.FROZEN) {
-            String reason = "Account " + account.getAccountNumber() + " is FROZEN. Prohibited from executing transactions.";
+            String reason = "Account " + TransactionLoggingService.maskAccountIdentifier(account.getAccountNumber()) + " is FROZEN. Prohibited from executing transactions.";
             auditService.recordFailure(txnId, account.getId(), "ACCOUNT_FROZEN", reason, null);
+            loggingService.logAccountValidation(txnId, txnType, account.getAccountNumber(), false, "ACCOUNT_FROZEN", reason);
             throw new AccountFrozenException(reason);
         }
         if (account.getStatus() != AccountStatus.ACTIVE) {
-            String reason = "Account " + account.getAccountNumber() + " is " + account.getStatus() + ". Must be ACTIVE.";
+            String reason = "Account " + TransactionLoggingService.maskAccountIdentifier(account.getAccountNumber()) + " is " + account.getStatus() + ". Must be ACTIVE.";
             auditService.recordFailure(txnId, account.getId(), "INVALID_ACCOUNT_STATUS", reason, null);
+            loggingService.logAccountValidation(txnId, txnType, account.getAccountNumber(), false, "INVALID_ACCOUNT_STATUS", reason);
             throw new InvalidAccountException(reason);
         }
+        loggingService.logAccountValidation(txnId, txnType, account.getAccountNumber(), true, null, "Account active");
     }
 
-    private void validateAmountPositive(BigDecimal amount, String txnId, Long accountId) {
+    private void validateAmountPositive(BigDecimal amount, String txnId, Long accountId, String txnType, long startTime) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             String reason = "Transaction amount must be strictly greater than zero";
             auditService.recordFailure(txnId, accountId, "INVALID_AMOUNT", reason, null);
+            loggingService.logTransactionFailure(txnId, txnType, null, null, amount,
+                    System.currentTimeMillis() - startTime, "INVALID_AMOUNT", reason, false);
             throw new InvalidTransactionException(reason);
         }
     }
 
-    private void validateTransactionLimits(Account account, BigDecimal amount, String txnId) {
+    private void validateTransactionLimits(Account account, BigDecimal amount, String txnId, String txnType, long startTime) {
         limitRepository.findByAccountId(account.getId()).ifPresent(limits -> {
             if (limits.getPerTransactionLimit() != null && amount.compareTo(limits.getPerTransactionLimit()) > 0) {
                 String reason = String.format("Transaction amount ₹%s exceeds per-transaction limit of ₹%s",
                         amount.toPlainString(), limits.getPerTransactionLimit().toPlainString());
                 auditService.recordFailure(txnId, account.getId(), "LIMIT_EXCEEDED", reason, null);
+                loggingService.logTransactionFailure(txnId, txnType, account.getAccountNumber(), null, amount,
+                        System.currentTimeMillis() - startTime, "TRANSACTION_LIMIT_EXCEEDED", reason, false);
                 throw new TransactionLimitExceededException(reason);
             }
         });

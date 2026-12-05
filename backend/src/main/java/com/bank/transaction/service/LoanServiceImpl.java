@@ -62,7 +62,7 @@ public class LoanServiceImpl implements LoanService {
     @Transactional
     public LoanResponse applyForLoan(String username, LoanApplicationRequest request) {
         log.info("Processing loan application for user: {}, account: {}, amount: {}",
-                username, request.getAccountNumber(), request.getAmount());
+                username, TransactionLoggingService.maskAccountIdentifier(request.getAccountNumber()), request.getAmount());
 
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new CustomerNotFoundException("User not found: " + username));
@@ -303,7 +303,7 @@ public class LoanServiceImpl implements LoanService {
         ));
 
         log.info("Loan disbursed successfully [loanId={}, amount={}, account={}, schedules={}]",
-                loanId, loan.getAmount(), loan.getAccount().getAccountNumber(), schedules.size());
+                loanId, loan.getAmount(), TransactionLoggingService.maskAccountIdentifier(loan.getAccount().getAccountNumber()), schedules.size());
         return mapToResponse(disbursed);
     }
 

@@ -3,6 +3,7 @@ package com.bank.transaction.exception;
 import com.bank.transaction.dto.ApiResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import static net.logstash.logback.argument.StructuredArguments.kv;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -132,7 +133,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleGeneralException(Exception ex) {
-        log.error("Unhandled internal server error: {}", ex.getMessage(), ex);
+        log.error("Unhandled internal server error: {} {}",
+                kv("errorCategory", "INTERNAL_SERVER_ERROR"),
+                kv("errorMessage", ex.getMessage()),
+                ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("An unexpected internal error occurred: " + ex.getMessage(), "INTERNAL_SERVER_ERROR"));
     }

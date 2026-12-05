@@ -1,5 +1,6 @@
 package com.bank.transaction.benchmark;
 
+import com.bank.transaction.config.MdcLoggingFilter;
 import com.bank.transaction.dto.DepositRequest;
 import com.bank.transaction.dto.TransactionResponse;
 import com.bank.transaction.dto.TransferRequest;
@@ -10,10 +11,13 @@ import com.bank.transaction.model.Customer;
 import com.bank.transaction.model.TransactionStatus;
 import com.bank.transaction.repository.AccountRepository;
 import com.bank.transaction.repository.CustomerRepository;
+import com.bank.transaction.service.TransactionLoggingService;
 import com.bank.transaction.service.TransactionService;
+import com.bank.transaction.service.TransactionSimulationService;
 import org.junit.jupiter.api.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -54,6 +58,12 @@ public class HighConcurrencyBenchmarkTest {
 
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TransactionLoggingService transactionLoggingService;
+
+    @Autowired
+    private TransactionSimulationService simulationService;
 
     private final List<String> benchmarkAccountNumbers = new ArrayList<>();
     private static final int NUM_BENCHMARK_ACCOUNTS = 20;
@@ -209,6 +219,19 @@ public class HighConcurrencyBenchmarkTest {
         BenchmarkResult result = new BenchmarkResult(
                 threadCount, totalTxns, successCount.intValue(), failureCount.intValue(),
                 totalDurationSec, tps, min, p50, p95, p99, max
+        );
+        double avgLatencyMs = latencies.stream().mapToLong(Long::longValue).average().orElse(0.0);
+        transactionLoggingService.logSimulationSummary(
+                "SIM-BM-" + threadCount + "T-" + totalTxns,
+                totalTxns,
+                successCount.intValue(),
+                failureCount.intValue(),
+                0,
+                Math.max(1L, wallClockEnd - wallClockStart),
+                tps,
+                avgLatencyMs,
+                p95,
+                p99
         );
         result.printSummary();
         return result;
@@ -391,13 +414,34 @@ public class HighConcurrencyBenchmarkTest {
         }
     }
 
+    @Test
+    @Order(8)
+    @DisplayName("Benchmark 8: Configurable High-Volume Simulation (supports -Dsimulation.volume=50000)")
+    void testConfigurableTransactionSimulation() throws InterruptedException {
+        int volume = Integer.getInteger("simulation.volume", 100);
+        int threads = Integer.getInteger("simulation.threads", 20);
+        String simRunId = System.getProperty("simulation.runId", "SIM-50K-" + System.currentTimeMillis());
+
+        List<String> simAccounts = simulationService.prepareSimulationAccounts(20, new BigDecimal("500000.00"));
+        MDC.put(MdcLoggingFilter.MDC_SIMULATION_RUN_ID_KEY, simRunId);
+        try {
+            TransactionSimulationService.SimulationMetrics metrics =
+                    simulationService.runSimulation(simRunId, volume, threads, simAccounts);
+            assertEquals(volume, metrics.totalSubmitted());
+            assertEquals(0, metrics.unexpectedFailureCount());
+            assertTrue(metrics.successfulCount() > 0);
+        } finally {
+            MDC.remove(MdcLoggingFilter.MDC_SIMULATION_RUN_ID_KEY);
+        }
+    }
+
     @AfterAll
     void cleanupBenchmarkData() {
         try {
             jdbcTemplate.execute("DELETE FROM notification_outbox WHERE event_type LIKE 'TRANSACTION_%'");
-            jdbcTemplate.execute("DELETE FROM fraud_alerts WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%'");
-            jdbcTemplate.execute("DELETE FROM risk_assessments WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%'");
-            jdbcTemplate.execute("DELETE FROM transactions WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%'");
+            jdbcTemplate.execute("DELETE FROM fraud_alerts WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%' OR transaction_id LIKE 'SIM-%'");
+            jdbcTemplate.execute("DELETE FROM risk_assessments WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%' OR transaction_id LIKE 'SIM-%'");
+            jdbcTemplate.execute("DELETE FROM transactions WHERE transaction_id LIKE 'BM_%' OR transaction_id LIKE 'DEADLOCK_%' OR transaction_id LIKE 'INVARIANT_%' OR transaction_id LIKE 'STORM_%' OR transaction_id LIKE 'SIM-%'");
         } catch (Exception ex) {
             log.warn("Benchmark cleanup exception: {}", ex.getMessage());
         }

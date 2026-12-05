@@ -139,7 +139,8 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public AccountResponse updateAccountStatus(String accountNumber, AccountStatusUpdateRequest request) {
-        log.info("Updating account status for {}: newStatus={}, reason={}", accountNumber, request.getStatus(), request.getReason());
+        log.info("Updating account status for {}: newStatus={}, reason={}",
+                TransactionLoggingService.maskAccountIdentifier(accountNumber), request.getStatus(), request.getReason());
         Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with number: " + accountNumber));
 
@@ -189,14 +190,16 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public AccountResponse freezeAccount(String accountNumber, String reason, String changedBy) {
-        log.info("Freezing account {} by user {}: reason={}", accountNumber, changedBy, reason);
+        log.warn("Freezing account {} by user {}: reason={}",
+                TransactionLoggingService.maskAccountIdentifier(accountNumber), changedBy, reason);
         AccountStatusUpdateRequest request = new AccountStatusUpdateRequest(AccountStatus.FROZEN, reason, changedBy);
         return updateAccountStatus(accountNumber, request);
     }
 
     @Override
     public AccountResponse unfreezeAccount(String accountNumber, String reason, String changedBy) {
-        log.info("Unfreezing account {} by user {}: reason={}", accountNumber, changedBy, reason);
+        log.info("Unfreezing account {} by user {}: reason={}",
+                TransactionLoggingService.maskAccountIdentifier(accountNumber), changedBy, reason);
         AccountStatusUpdateRequest request = new AccountStatusUpdateRequest(AccountStatus.ACTIVE, reason, changedBy);
         return updateAccountStatus(accountNumber, request);
     }
@@ -205,7 +208,7 @@ public class AccountServiceImpl implements AccountService {
     public com.bank.transaction.dto.AccountTransactionLimitResponse updateAccountLimits(
             String accountNumber, com.bank.transaction.dto.AccountTransactionLimitUpdateRequest request, String updatedBy) {
         log.info("Updating transaction limits for account {} by user {}: perTxn={}, daily={}",
-                accountNumber, updatedBy, request.getPerTransactionLimit(), request.getDailyLimit());
+                TransactionLoggingService.maskAccountIdentifier(accountNumber), updatedBy, request.getPerTransactionLimit(), request.getDailyLimit());
 
         Account account = accountRepository.findByAccountNumber(accountNumber)
                 .orElseThrow(() -> new AccountNotFoundException("Account not found with number: " + accountNumber));

@@ -5,6 +5,8 @@ import com.bank.transaction.dto.risk.RiskWorkflowRequests;
 import com.bank.transaction.exception.InvalidTransactionException;
 import com.bank.transaction.model.*;
 import com.bank.transaction.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +24,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class RiskMonitoringService {
+
+    private static final Logger log = LoggerFactory.getLogger(RiskMonitoringService.class);
 
     private final RiskAccessService accessService;
     private final RiskDashboardService dashboardService;
@@ -174,6 +178,10 @@ public class RiskMonitoringService {
 
         accessService.recordAudit(branch, actor, "TRANSACTION_" + req.getAction().toUpperCase(),
                 "TRANSACTION", transactionId, "SUCCESS", req.getReason(), "AlertId=" + alert.getId());
+        log.warn("Risk analyst flagged/reviewed transaction: txnId={}, action={}, severity={}, category={}, account={}, actor={}",
+                transactionId, req.getAction(), req.getSeverity(), req.getCategory(),
+                primary != null ? TransactionLoggingService.maskAccountIdentifier(primary.getAccountNumber()) : "NA",
+                username);
 
         return dashboardService.toAlertMap(alert, primary);
     }
