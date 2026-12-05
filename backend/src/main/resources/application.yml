@@ -66,6 +66,10 @@ banking:
   concurrency:
     worker-pool-size: 10
     queue-capacity: 1000
+  logging:
+    max-file-size: ${LOG_MAX_FILE_SIZE:10MB}
+    max-history-days: ${LOG_MAX_HISTORY_DAYS:30}
+    benchmark-per-txn-details: ${BENCHMARK_LOG_PER_TXN:false}
 
 management:
   endpoints:
@@ -77,8 +81,8 @@ management:
       show-details: always
 
 logging:
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} [txnId=%X{txnId:-NONE}] - %msg%n"
+  file:
+    path: ${LOG_PATH:logs}
   level:
     root: INFO
-    com.bank.transaction: DEBUG
+    com.bank.transaction: ${APP_LOG_LEVEL:DEBUG}
