@@ -332,20 +332,53 @@ npm run build
 
 ---
 
-## High-Concurrency Benchmark Performance Metrics
+## Performance Test Results & Analysis
 
-Results executed against PostgreSQL 18.3 under high multi-threaded saturation:
+### 1. Multi-Threaded Saturation Scaling (`HighConcurrencyBenchmarkTest`)
+Results executed against PostgreSQL under multi-threaded saturation (`0` deadlocks, `0.00` balance drift):
 
 | Concurrency Level | Target Transactions | Duration | Throughput (TPS) | Min Latency | p50 (Median) | p95 Latency | p99 Latency | Deadlocks | Invariant Drift |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **1 Worker Thread** | 50 txns | 3.21 s | **15.57 TPS** | 30 ms | 53 ms | 112 ms | 321 ms | **0** | **$0.00** |
-| **5 Worker Threads** | 100 txns | 1.78 s | **56.05 TPS** | 28 ms | 81 ms | 188 ms | 302 ms | **0** | **$0.00** |
-| **10 Worker Threads** | 200 txns | 3.88 s | **51.53 TPS** | 19 ms | 131 ms | 538 ms | 942 ms | **0** | **$0.00** |
-| **20 Worker Threads** | 300 txns | 5.04 s | **59.54 TPS** | 17 ms | 215 ms | 915 ms | 1319 ms | **0** | **$0.00** |
+| **1 Worker Thread** | 50 txns | 3.21 s | **15.57 TPS** | 30 ms | 53 ms | 112 ms | 321 ms | **0** | **0.00** |
+| **5 Worker Threads** | 100 txns | 1.78 s | **56.05 TPS** | 28 ms | 81 ms | 188 ms | 302 ms | **0** | **0.00** |
+| **10 Worker Threads** | 200 txns | 3.88 s | **51.53 TPS** | 19 ms | 131 ms | 538 ms | 942 ms | **0** | **0.00** |
+| **20 Worker Threads** | 300 txns | 5.04 s | **59.54 TPS** | 17 ms | 215 ms | 915 ms | 1319 ms | **0** | **0.00** |
 
-* **Deadlock Invariant:** 100 bidirectional cross-transfers on shared accounts &rarr; **0 Deadlocks**.
-* **Conservation of Money:** 150 concurrent transfers &rarr; **Zero drift**, no negative balances.
-* **Concurrent Storm Replay:** 10 threads firing duplicate `transactionId` &rarr; Exactly 1 deposit processed, 9 idempotent hits.
+* **Deadlock Invariant:** 100 bidirectional cross-transfers on shared accounts -> **0 Deadlocks**.
+* **Conservation of Money:** 150 concurrent transfers -> **Zero drift**, no negative balances.
+* **Concurrent Storm Replay:** 10 threads firing duplicate `transactionId` -> Exactly 1 deposit processed, 9 idempotent hits.
+* **Testcontainers Concurrent Overdraft Proof (`EndToEndBankingIntegrationTest`):** 8 simultaneous withdrawal threads against a `5,000.00` PostgreSQL 16 account withdrawing `1,000.00` each -> strictly 5 succeeded, 3 rejected, final DB balance **`0.00`**.
+
+### 2. High-Volume Simulation & Bottleneck Analysis (`TransactionSimulationService`)
+* **Smoke Simulation (`SIM-SMALL-500`, 500 txns, 10 threads, `dev` profile):** `500 / 500` succeeded in **`5,251 ms`** (**`95.22 TPS`**, average latency **`103.34 ms`**, `p95 = 377 ms`, `p99 = 612 ms`, `0` unexpected failures).
+* **Sustained Burst Observation (`SIM-50K-BENCH`, 50,000 target, 20 threads):** Reached `SIM-50K-BENCH-TXN-46890` and triggered Logback `SizeAndTimeBasedRollingPolicy` (`10MB` GZIP rotation into `.log.gz` and `.json.gz`), while revealing two key bottlenecks at 20-thread saturation:
+  1. **Connection Pool Multiplication (`REQUIRES_NEW`):** Each transaction holds an outer `READ_COMMITTED` connection and opens inner `REQUIRES_NEW` connections for `TransactionAuditServiceImpl` and `RuleBasedFraudDetectionEngine`. At `20` worker threads, peak simultaneous demand reaches ~`40` connections against the default `BankingHikariCP` pool of `30`, triggering `30s` Hikari connection timeouts (`total=30, active=30`). Sizing worker concurrency `<= 10` threads (or setting `maximum-pool-size >= 45`) eliminates starvation.
+  2. **Per-Transaction Logging I/O Amplification:** Verbose `DEBUG`/`INFO` console logging per transaction throttles throughput and floods stdout at 50k scale. Running with `SPRING_PROFILES_ACTIVE=benchmark` + non-blocking `AsyncAppender` (`neverBlock=true`, `queueSize=8192`) suppresses per-txn console noise while preserving `ERROR`, security, and structured simulation summary telemetry (`TRANSACTION_SUMMARY_LOGGER`).
+
+---
+
+## Design Note: Transaction Boundaries, Locking, Idempotency & Index Choices
+
+### 1. Transaction Boundaries
+* **Atomic Ledger + Outbox Unit (`READ_COMMITTED`):** `TransactionServiceImpl` wraps deposits, withdrawals, and transfers in `@Transactional(isolation = Isolation.READ_COMMITTED)` so account balance updates, `transactions` inserts, and `notification_outbox` event staging commit or roll back atomically.
+* **Independent Audit & Fraud Persistence (`REQUIRES_NEW`):** `RuleBasedFraudDetectionEngine.evaluateTransaction(...)` and audit failure recording run in `Propagation.REQUIRES_NEW` so immutable forensic risk scores, fraud alerts, and failure diagnostics survive even if a caller's financial transaction rolls back due to insufficient funds or limits.
+* **Commit-Safe Structured Logging:** `TransactionLoggingService` hooks into `TransactionSynchronizationManager.registerSynchronization(...)` so `SUCCESS` logs fire strictly inside `afterCommit()`, preventing false-positive audit logs before PostgreSQL commit finishes, while `afterCompletion(STATUS_ROLLED_BACK)` records `ROLLED_BACK`.
+
+### 2. Concurrency & Locking Strategy
+* **Pessimistic Row-Level Write Locks (`SELECT ... FOR UPDATE`):** Preferred over optimistic `@Version` retry loops on hot financial ledgers; `findByAccountNumberWithPessimisticLock` and `findByIdWithPessimisticLock` serialize concurrent mutations cleanly at the database row level with zero lost updates (`Account.@Version` remains active for administrative metadata/status updates).
+* **Deterministic Deadlock Prevention:** Bidirectional transfers sort account primary keys ascending (`min(sourceId, destId)` before `max(sourceId, destId)`) before acquiring `FOR UPDATE` locks, mathematically eliminating circular-wait cycles.
+
+### 3. Multi-Layer Idempotency
+* `IdempotencyManager` enforces three layers: (1) fast-path DB lookup (`findByTransactionId`) returning the stored receipt immediately, (2) in-flight per-`transactionId` `ConcurrentHashMap<String, ReentrantLock>` serialization with a post-lock re-check for concurrent burst replays, and (3) PostgreSQL `UNIQUE (transaction_id)` constraint handling multi-node storage races cleanly.
+
+### 4. Index Choices (`V1`–`V13` & Query Plans)
+Key B-Tree and composite indexes verified in [database/reports/07_explain_analyze_plans.sql](database/reports/07_explain_analyze_plans.sql):
+* **`idx_accounts_account_num` & `accounts_account_number_key` (Unique):** Constant/log-time row lookup and targeted `FOR UPDATE` lock acquisition without scanning `accounts`.
+* **`idx_transactions_txn_id` & `transactions_transaction_id_key` (Unique):** Sub-millisecond idempotency key lookup and storage-level duplicate prevention.
+* **`idx_transactions_source_acc (source_account_id, created_at)` & `idx_transactions_dest_acc (destination_account_id, created_at)`:** Covering composite indexes supporting paginated chronological statements (`ORDER BY created_at DESC LIMIT 20`) and high-velocity fraud rules (`60s` / `5m` window counts) via Index Scans instead of Sequential Scans.
+* **`idx_accounts_customer_id`, `idx_transactions_status_created`, `idx_fraud_alerts_status`, `idx_outbox_status_created`:** Isolate analytical volume rollups, unresolved fraud alert queues, and pending outbox polling under sustained table growth.
+
+> See [docs/design-decisions/locking-and-concurrency.md](docs/design-decisions/locking-and-concurrency.md) for the full concurrency ADR.
 
 ---
 
