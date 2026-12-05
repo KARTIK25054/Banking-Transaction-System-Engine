@@ -25,6 +25,210 @@ Designed for high-throughput banking workloads, preserving strict financial inva
 
 ---
 
+## System Architecture Diagram
+
+```mermaid
+flowchart TD
+    Client["Client Browser / SPA (React 18, TypeScript, Tailwind, Vite - Port 3000)"]
+    Nginx["Nginx Reverse Proxy and Static Asset Server"]
+
+    subgraph SecurityLayer["Security, Correlation & Adaptive MFA Pipeline"]
+        MdcFilter["MdcLoggingFilter (X-Correlation-Id Generation and Cleanup)"]
+        JwtFilter["JwtAuthenticationFilter (JWT Validation, Session Revocation, MFA_PENDING Guard)"]
+        SecConfig["SecurityConfig (@PreAuthorize RBAC across 9 Roles)"]
+        AmfaSvc["AdaptiveMfaService (Email OTP, AES-GCM TOTP, Trusted Devices)"]
+    end
+
+    subgraph CoreEngine["Spring Boot 3 Core Banking Engine (Java 17 LTS - Port 8080)"]
+        Controllers["22 REST Controllers (Auth, Accounts, Transactions, Loans, Teller, Branch, Risk, SysAdmin)"]
+        TxnSvc["TransactionServiceImpl (Ascending Pessimistic Locks + IdempotencyManager)"]
+        DomainSvcs["Domain Modules (Account, Loan Underwriting, Teller Drawer, Branch Approvals, System Ops)"]
+        FraudSvc["RuleBasedFraudDetectionEngine & RiskMonitoringService (Velocity, Spikes, Cases)"]
+        LoggingSvc["TransactionLoggingService (Post-Commit Synchronization + Account Masking)"]
+        OutboxSvc["OutboxServiceImpl & STOMP Broker (/topic, /queue)"]
+    end
+
+    subgraph Observability["SLF4J + Logback Rolling Observability"]
+        ConsoleApp["CONSOLE Appender"]
+        AppLog["ASYNC_APP_FILE (banking-application.log, 10MB / 30d .log.gz)"]
+        JsonLog["ASYNC_JSON_FILE (banking-structured.json via LogstashEncoder)"]
+        ErrLog["ERROR_FILE (banking-error.log, ThresholdFilter ERROR)"]
+    end
+
+    subgraph Storage["PostgreSQL 16 Persistence Layer (Port 5432)"]
+        Hikari["HikariCP Connection Pool (BankingHikariCP)"]
+        PgDB[("PostgreSQL Database (Flyway Migrations V1-V13, 57 Tables)")]
+    end
+
+    Client -->|HTTP REST & STOMP WebSocket| Nginx
+    Nginx -->|Proxy /api/*| MdcFilter
+    Nginx -->|Proxy /ws/*| OutboxSvc
+    MdcFilter --> JwtFilter --> SecConfig --> Controllers
+    Controllers --> AmfaSvc
+    Controllers --> TxnSvc
+    Controllers --> DomainSvcs
+    TxnSvc --> FraudSvc
+    TxnSvc --> LoggingSvc
+    TxnSvc --> OutboxSvc
+    OutboxSvc -.->|Real-Time Push| Client
+    LoggingSvc --> ConsoleApp
+    LoggingSvc --> AppLog
+    LoggingSvc --> JsonLog
+    LoggingSvc --> ErrLog
+    TxnSvc --> Hikari
+    DomainSvcs --> Hikari
+    FraudSvc --> Hikari
+    Hikari --> PgDB
+```
+
+---
+
+## Entity Relationship Diagram (PostgreSQL Schema `V1`–`V13`)
+
+```mermaid
+erDiagram
+    USERS ||--o{ USER_ROLES : "has"
+    ROLES ||--o{ USER_ROLES : "assigned_to"
+    ROLES ||--o{ ROLE_PERMISSIONS : "grants"
+    PERMISSIONS ||--o{ ROLE_PERMISSIONS : "mapped_in"
+    USERS ||--o{ USER_SESSIONS : "opens"
+    USERS ||--o| USER_MFA_SETTINGS : "configures"
+    USERS ||--o{ TRUSTED_DEVICES : "registers"
+    USERS ||--o{ AUTHENTICATION_CHALLENGES : "verifies"
+    USERS ||--o{ SECURITY_EVENTS : "triggers"
+    USERS ||--o| CUSTOMERS : "profile_of"
+    USERS ||--o{ NOTIFICATIONS : "receives"
+
+    BRANCHES ||--o{ CUSTOMERS : "services"
+    BRANCHES ||--o{ ACCOUNTS : "holds"
+    BRANCHES ||--o{ TELLER_DRAWERS : "manages"
+    BRANCHES ||--o{ BRANCH_APPROVAL_REQUESTS : "governs"
+
+    CUSTOMERS ||--o{ ACCOUNTS : "owns"
+    CUSTOMERS ||--o| CUSTOMER_RISK_PROFILES : "scored_in"
+    CUSTOMERS ||--o{ LOANS : "borrows"
+
+    ACCOUNTS ||--o| ACCOUNT_TRANSACTION_LIMITS : "bounded_by"
+    ACCOUNTS ||--o{ ACCOUNT_STATUS_HISTORY : "tracks"
+    ACCOUNTS ||--o{ TRANSACTIONS : "debits_or_credits"
+    ACCOUNTS ||--o{ LOANS : "disburses_to"
+    ACCOUNTS ||--o{ CHEQUES : "drawn_on"
+
+    TRANSACTIONS ||--o{ TRANSACTION_AUDIT : "audited_by"
+    TRANSACTIONS ||--o{ FAILED_TRANSACTIONS : "failure_log"
+    TRANSACTIONS ||--o| RISK_ASSESSMENTS : "scored_by"
+    RISK_ASSESSMENTS ||--o{ FRAUD_ALERTS : "raises"
+    FRAUD_ALERTS ||--o{ RISK_INVESTIGATIONS : "escalated_to"
+
+    LOANS ||--o{ LOAN_REPAYMENT_SCHEDULES : "amortized_into"
+    LOANS ||--o{ LOAN_STATUS_HISTORY : "status_log"
+    LOANS ||--o{ LOAN_DOCUMENTS : "verified_with"
+    LOANS ||--o{ LOAN_CREDIT_ASSESSMENTS : "underwritten_by"
+
+    USERS {
+        bigint id PK
+        varchar username UK
+        varchar email UK
+        varchar password_hash
+        varchar status
+        boolean enabled
+    }
+    ROLES {
+        bigint id PK
+        varchar name UK
+        boolean is_system_role
+        int hierarchy_level
+    }
+    PERMISSIONS {
+        bigint id PK
+        varchar name UK
+        varchar module
+    }
+    BRANCHES {
+        bigint id PK
+        varchar branch_code UK
+        varchar ifsc_code UK
+        varchar operational_status
+        numeric delegated_loan_approval_limit
+    }
+    CUSTOMERS {
+        bigint id PK
+        varchar customer_number UK
+        bigint user_id FK
+        bigint branch_id FK
+        varchar email UK
+        varchar kyc_status
+    }
+    ACCOUNTS {
+        bigint id PK
+        varchar account_number UK
+        bigint customer_id FK
+        bigint branch_id FK
+        numeric balance
+        varchar currency
+        varchar status
+        bigint version
+    }
+    TRANSACTIONS {
+        bigint id PK
+        varchar transaction_id UK
+        varchar type
+        bigint source_account_id FK
+        bigint destination_account_id FK
+        numeric amount
+        varchar status
+        timestamptz created_at
+    }
+    RISK_ASSESSMENTS {
+        bigint id PK
+        varchar transaction_id
+        bigint account_id FK
+        int risk_score
+        varchar risk_level
+        varchar triggered_rule
+    }
+    FRAUD_ALERTS {
+        bigint id PK
+        bigint risk_assessment_id FK
+        varchar transaction_id
+        bigint account_id FK
+        varchar status
+        varchar resolved_by
+    }
+    LOANS {
+        bigint id PK
+        varchar loan_id UK
+        bigint customer_id FK
+        bigint account_id FK
+        bigint branch_id FK
+        numeric amount
+        numeric interest_rate
+        int term_months
+        numeric emi_amount
+        varchar status
+    }
+    LOAN_REPAYMENT_SCHEDULES {
+        bigint id PK
+        bigint loan_id FK
+        int installment_number
+        date due_date
+        numeric principal_amount
+        numeric interest_amount
+        varchar status
+    }
+    NOTIFICATION_OUTBOX {
+        bigint id PK
+        varchar event_type
+        text payload_json
+        varchar status
+        int retry_count
+    }
+```
+
+> Full 57-table relational breakdown and domain specs are documented in [ARCHITECTURE.md](ARCHITECTURE.md), [ROLE_PERMISSION_MATRIX.md](ROLE_PERMISSION_MATRIX.md), and [docs/LOGGING_DOCUMENTATION.md](docs/LOGGING_DOCUMENTATION.md).
+
+---
+
 ## Monorepo Layout
 
 ```
@@ -280,4 +484,4 @@ Flyway migration `V9__teller_module_schema.sql` adds fine-grained authority RBAC
 * **Segregation of Duties:** Tellers cannot self-approve reversals, clear/bounce cheques, approve KYC verification, resolve escalated complaints, or verify their own EOD drawer reconciliations; `BANK_MANAGER` and `ADMIN` enforce dual control and cannot approve requests they themselves initiated.
 * **Branch Isolation:** Staff assigned to `BR001` are blocked with HTTP `403` from querying or transacting on `BR002` customer records and accounts.
 
-For full architectural designs and Mermaid diagrams, consult [ARCHITECTURE.md](file:///C:/Users/kfork/.gemini/antigravity/scratch/banking-transaction-system/ARCHITECTURE.md).
+For full architectural designs and Mermaid diagrams, consult [ARCHITECTURE.md](ARCHITECTURE.md).
