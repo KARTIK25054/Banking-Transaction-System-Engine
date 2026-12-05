@@ -235,7 +235,7 @@ erDiagram
 banking-transaction-system/
 ├── backend/                  # Spring Boot 3 Java 17 LTS Service
 │   ├── src/main/java/        # Controllers, services, models, repositories, outbox, fraud
-│   ├── src/main/resources/   # Flyway migrations (V1-V13), application.yml, logback
+│   ├── src/main/resources/   # Flyway migrations (V1-V14), application.yml, logback
 │   └── src/test/java/        # Comprehensive test suite & high-concurrency benchmarks
 ├── frontend/                 # React 18 + TypeScript + Vite Single-Page App
 │   ├── src/pages/            # Customer, Teller, Loan, Branch Manager, Risk, System Admin, Compliance
@@ -329,6 +329,14 @@ cd ../frontend
 npm install
 npm run build
 ```
+
+---
+
+## Database DDL, Seed Data & Reporting SQL
+
+* **Versioned DDL & Migrations (`V1`–`V14`):** [database/migrations/](database/migrations/README.md) (mirrored in `backend/src/main/resources/db/migration/`), covering 14 core banking/audit tables ([V1__init_schema.sql](database/migrations/V1__init_schema.sql)), RBAC/MFA/loan/teller/branch/risk/admin schemas (`V2`–`V13`), and high-concurrency fraud/audit indexes ([V14__add_simulation_perf_indexes.sql](database/migrations/V14__add_simulation_perf_indexes.sql)).
+* **Standalone Seed Data:** [database/seed/sample_seed.sql](database/seed/sample_seed.sql) ([guide](database/seed/README.md)) populates demo customers, accounts (`ACC1001`, `ACC2004`), roles, and loan officers.
+* **Production & Simulation Reporting SQL (`01`–`08`):** [database/reports/](database/reports/README.md) includes analytical rollups, customer statements, underwriting tiers, `EXPLAIN (ANALYZE, BUFFERS)` index verification ([07_explain_analyze_plans.sql](database/reports/07_explain_analyze_plans.sql)), and ACID consistency/deadlock auditing ([08_simulation_consistency_audit.sql](database/reports/08_simulation_consistency_audit.sql)).
 
 ---
 

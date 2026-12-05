@@ -15,6 +15,7 @@ This directory contains production-grade SQL analytical reports and query execut
 | [`05_customer_transaction_history.sql`](05_customer_transaction_history.sql) | Generates chronological bank statements with running net balance calculations for any customer. | `idx_accounts_customer_id`, `idx_transactions_created_at` |
 | [`06_loan_portfolio_underwriting.sql`](06_loan_portfolio_underwriting.sql) | Comprehensive loan portfolio analytics: volume by status, DTI bracket segmentation, and Prime/Near-Prime risk tiers. | `idx_loans_status`, `idx_loans_customer_id`, `idx_loans_created_at` |
 | [`07_explain_analyze_plans.sql`](07_explain_analyze_plans.sql) | `EXPLAIN (ANALYZE, BUFFERS)` execution plans demonstrating index scans and low buffer reads across key tables. | B-Tree primary keys and compound indexes |
+| [`08_simulation_consistency_audit.sql`](08_simulation_consistency_audit.sql) | ACID SQL consistency audit: duplicate check, broken transfers, negative balances, 1:1 audit parity, `pg_stat_database` deadlocks, and `V14` index plan check. | `idx_transactions_txn_id`, `idx_failed_tx_account_created` |
 
 ---
 
@@ -38,4 +39,7 @@ psql -U postgres -d banking_db -f database/reports/06_loan_portfolio_underwritin
 
 # Run Execution Plan Verification
 psql -U postgres -d banking_db -f database/reports/07_explain_analyze_plans.sql
+
+# Run Simulation Consistency & Lock Audit
+psql -U postgres -d banking_db -f database/reports/08_simulation_consistency_audit.sql
 ```
