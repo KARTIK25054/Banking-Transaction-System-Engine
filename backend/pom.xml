@@ -23,6 +23,9 @@
         <jacoco.version>0.8.12</jacoco.version>
         <logstash-logback-encoder.version>8.0</logstash-logback-encoder.version>
         <excludedGroups>benchmark</excludedGroups>
+        <simulation.workers>1,10,25,50,100</simulation.workers>
+        <simulation.volume>50000</simulation.volume>
+        <simulation.seed>20261205</simulation.seed>
         <argLine/>
     </properties>
 
@@ -157,6 +160,11 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <excludedGroups>${excludedGroups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <simulation.workers>${simulation.workers}</simulation.workers>
+                        <simulation.volume>${simulation.volume}</simulation.volume>
+                        <simulation.seed>${simulation.seed}</simulation.seed>
+                    </systemPropertyVariables>
                     <argLine>@{argLine} -javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/1.14.19/byte-buddy-agent-1.14.19.jar -XX:+EnableDynamicAgentLoading</argLine>
                 </configuration>
             </plugin>

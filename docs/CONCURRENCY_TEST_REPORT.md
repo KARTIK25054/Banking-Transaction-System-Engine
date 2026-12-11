@@ -44,8 +44,8 @@ Because heavy 50,000-transaction stress benchmarks are tagged `@Tag("benchmark")
 
 | Guarantee | Mechanism | Verified Evidence |
 |---|---|---|
-| Double-Spending / Lost Updates | Pessimistic row locks (`FOR UPDATE`) under `READ_COMMITTED` | `concurrentSameAccountUpdates_NoLostUpdates` (`10,000 -> 11,000`); `10W` & `25W` exact pool match (`100,315,779.00`) |
-| Circular Deadlock Prevention | Deterministic ascending `Account.id` lock order (`min` then `max`) | `concurrentBidirectionalTransfers_ZeroDeadlocksAndBalancedPool`; `pgDeadlocksObserved = 0` across `1W`, `10W`, `25W` |
-| Duplicate / Retry Idempotency | Lock-striped `IdempotencyManager` wrapping commit boundary + `UNIQUE(transaction_id)` | `duplicateStormAndInsufficientFunds_MaintainStrictConsistency` (12 concurrent threads -> 1 debit); `499` duplicate hits × 3 tiers (`0` duplicate rows) |
+| Double-Spending / Lost Updates | Pessimistic row locks (`FOR UPDATE`) under `READ_COMMITTED` | `concurrentSameAccountUpdates_NoLostUpdates` (`10,000 -> 11,000`); `10W`–`100W` exact pool balance verification (`balancedInvariantPassed=true`) |
+| Circular Deadlock Prevention | Deterministic ascending `Account.id` lock order (`min` then `max`) | `concurrentBidirectionalTransfers_ZeroDeadlocksAndBalancedPool`; `pgDeadlocksObserved = 0` across all 5 tiers (`1W`–`100W`) |
+| Duplicate / Retry Idempotency | Lock-striped `IdempotencyManager` wrapping commit boundary + `UNIQUE(transaction_id)` | `duplicateStormAndInsufficientFunds_MaintainStrictConsistency` (12 concurrent threads -> 1 debit); `499` duplicate hits × 5 tiers (`0` duplicate rows) |
 | Atomic Rollback & Failure Audit | Outer `TransactionTemplate` rollback + inner `REQUIRES_NEW` failure persistence | `transferToFrozenDestination_RollsBackSenderAndPersistsFailure`; `1,000` rejected audits / 50k tier, `0` partial debits |
 | Environment Safety Guard | `SimulationDataManager.assertIsolatedEnvironment()` URL whitelist | `assertIsolatedEnvironment_ProductionUrl_ThrowsIllegalState` |

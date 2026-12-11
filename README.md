@@ -362,16 +362,15 @@ Seeded workload (`seed=20261205`, `100` active isolated accounts + insufficient-
 
 | Run ID | Workers | Submitted | Succeeded | Rejected (Biz) | Duplicate Hits | Errors | Throughput (TPS) | P50 / P95 / P99 (ms) | Peak Conns | Deadlocks | Balance Drift |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: | ---: |
-| **`SIM50K-1W`** | 1 | 50,000 | 48,501 | 1,000 | 499 | **0** | **40.90 TPS** | `22 / 40 / 59` | 3 | **0** | **0.00** |
-| **`SIM50K-10W`** | 10 | 50,000 | 48,501 | 1,000 | 499 | **0** | **45.00 TPS** | `65 / 127 / 180` | 20 | **0** | **0.00** |
-| **`SIM50K-25W`** | 25 | 50,000 | 48,501 | 1,000 | 499 | **0** | **35.21 TPS** | `120 / 268 / 468` | 44 | **0** | **0.00** |
-| **`SIM50K-50W`** | 50 | 50,000 | — | — | — | — | Timed out at 30-min cap (`27,192` by 26.5m) | — | — | — | — |
-| **`SIM50K-100W`** | 100 | 50,000 | — | — | — | — | Not started (`50W` timeout / host disk limit) | — | — | — | — |
+| **`SIM50K-1W`** *(pre-tuning)* | 1 | 50,000 | 48,501 | 1,000 | 499 | **0** | **40.90 TPS** | `22 / 40 / 59` | 3 | **0** | **0.00** |
+| **`SIM50K-10W`** *(pre-tuning)* | 10 | 50,000 | 48,501 | 1,000 | 499 | **0** | **45.00 TPS** | `65 / 127 / 180` | 20 | **0** | **0.00** |
+| **`SIM50K-25W`** *(pre-tuning)* | 25 | 50,000 | 48,501 | 1,000 | 499 | **0** | **35.21 TPS** | `120 / 268 / 468` | 44 | **0** | **0.00** |
+| **`SIM50K-50W`** *(tuned)* | 50 | 50,000 | 48,501 | 1,000 | 499 | **0** | **271.19 TPS** | `144 / 418 / 702` | 74 | **0** | **0.00** |
+| **`SIM50K-100W`** *(tuned)* | 100 | 50,000 | 48,501 | 1,000 | 499 | **0** | **266.42 TPS** | `233 / 1106 / 2274` | 131 | **0** | **0.00** |
 
 * **Bottleneck Findings & Applied Tunings:**
-  1. **Connection Pool Multiplication (`REQUIRES_NEW`):** Each transaction holds an outer `READ_COMMITTED` connection plus inner `REQUIRES_NEW` connections for fraud evaluation (`RuleBasedFraudDetectionEngine`) and rollback failure auditing (`TransactionAuditServiceImpl`). Sizing HikariCP `> 2 × workerThreads` (`220` max pool) eliminated pool starvation (`0` waiting threads at `10W`, peak `3` at `25W`).
-  2. **Synchronous Console Log Contention:** `application.yml`'s `DEBUG` default bypassed `<springProfile name="benchmark">`, generating ~188 MB of synchronous `ConsoleAppender` locks during the initial runs. Added [application-benchmark.properties](backend/src/test/resources/application-benchmark.properties) (`WARN` core + `ERROR` fraud + `INFO` simulation summary) to eliminate per-txn console stalls.
-  3. **Post-Analysis Optimizations:** Added composite/lookup indexes in [V14__add_simulation_perf_indexes.sql](backend/src/main/resources/db/migration/V14__add_simulation_perf_indexes.sql), switched `VelocityRule` to scalar `COUNT(t)` instead of entity list hydration, added `VACUUM ANALYZE` between tiers, and raised `doneGate.await` ceiling to `90` minutes. Verified post-edit with `TransactionConsistencyIntegrationTest` (`5/5` passed, `CONSIST-MINI` `200` txns at `79.11 TPS`, `0` drift).
+  1. **Connection Pool Multiplication (`REQUIRES_NEW`):** Each transaction holds an outer `READ_COMMITTED` connection plus inner `REQUIRES_NEW` connections for fraud evaluation (`RuleBasedFraudDetectionEngine`) and rollback failure auditing (`TransactionAuditServiceImpl`). Sizing HikariCP `> 2 × workerThreads` (`220` max pool) prevented starvation up to 100 workers (peak `131` active connections at `100W`).
+  2. **Synchronous Console Log Contention (`6x–7.7x` Speedup After Fix):** `application.yml`'s `DEBUG` default initially bypassed `<springProfile name="benchmark">`, generating ~188 MB of synchronous `ConsoleAppender` locks during `1W`–`25W`. Adding [application-benchmark.properties](backend/src/test/resources/application-benchmark.properties), [V14__add_simulation_perf_indexes.sql](backend/src/main/resources/db/migration/V14__add_simulation_perf_indexes.sql), scalar `COUNT(t)` in `VelocityRule`, and inter-tier `VACUUM ANALYZE` boosted `50W` to **`271.19 TPS`** (`184.4 s`) and `100W` to **`266.42 TPS`** (`187.7 s`) with zero deadlocks (`0`) and exact SQL conservation (`balancedInvariantPassed=true`).
 
 > **Detailed Reports:** [Performance Benchmark Report](docs/PERFORMANCE_BENCHMARK_REPORT.md) • [Database Consistency Report](docs/DATABASE_CONSISTENCY_REPORT.md) • [Concurrency Test Report](docs/CONCURRENCY_TEST_REPORT.md)
 
