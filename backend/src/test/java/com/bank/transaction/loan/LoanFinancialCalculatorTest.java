@@ -75,4 +75,52 @@ class LoanFinancialCalculatorTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         assertEquals(0, totalPrincipal.compareTo(loan.getAmount()));
     }
+
+    @Test
+    @DisplayName("Should handle null EMI and zero interest rate cleanly when generating repayment schedule")
+    void generateRepaymentSchedule_NullEmiAndZeroInterest_ComputesZeroInterestSchedule() {
+        Customer customer = TestDataFactory.customer(2L, "CUST2", TestDataFactory.user(2L, "u2", RoleName.CUSTOMER));
+        Account account = TestDataFactory.activeAccount(2L, "ACC2", customer, BigDecimal.ZERO);
+        Loan loan = TestDataFactory.pendingLoan(2L, "LN2", customer, account, new BigDecimal("12000.00"));
+        loan.setInterestRate(null);
+        loan.setEmiAmount(null);
+        loan.setTermMonths(6);
+
+        List<LoanRepaymentSchedule> schedules = calculator.generateRepaymentSchedule(loan, LocalDate.of(2026, 6, 1));
+
+        assertEquals(6, schedules.size());
+        assertEquals(new BigDecimal("2000.00"), schedules.get(0).getPrincipalAmount());
+        assertEquals(new BigDecimal("0.00"), schedules.get(0).getInterestAmount());
+        assertEquals(LocalDate.of(2026, 7, 1), schedules.get(0).getDueDate());
+    }
+
+    @Test
+    @DisplayName("Should return empty schedule for invalid loan term or null loan")
+    void generateRepaymentSchedule_InvalidTermOrNullLoan_ReturnsEmptyList() {
+        assertTrue(calculator.generateRepaymentSchedule(null, LocalDate.now()).isEmpty());
+
+        Customer customer = TestDataFactory.customer(3L, "CUST3", TestDataFactory.user(3L, "u3", RoleName.CUSTOMER));
+        Account account = TestDataFactory.activeAccount(3L, "ACC3", customer, BigDecimal.ZERO);
+        Loan zeroTermLoan = TestDataFactory.pendingLoan(3L, "LN3", customer, account, new BigDecimal("10000.00"));
+        zeroTermLoan.setTermMonths(0);
+
+        assertTrue(calculator.generateRepaymentSchedule(zeroTermLoan, LocalDate.now()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should decline eligible credit score when projected DTI exceeds 50 percent")
+    void assessEligibility_HighDti_DeclinesNearPrimeApplicant() {
+        LoanEligibilityAssessmentResponse response = calculator.assessEligibility(
+                new BigDecimal("20000.00"),
+                new BigDecimal("5000.00"),
+                new BigDecimal("150000.00"),
+                new BigDecimal("12.00"),
+                12,
+                700
+        );
+
+        assertFalse(response.isEligible());
+        assertEquals("SUBPRIME", response.getRiskGrade());
+        assertTrue(response.getRecommendation().contains("exceeds maximum allowable threshold"));
+    }
 }

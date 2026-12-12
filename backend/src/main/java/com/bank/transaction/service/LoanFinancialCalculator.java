@@ -121,9 +121,17 @@ public class LoanFinancialCalculator {
      */
     public List<LoanRepaymentSchedule> generateRepaymentSchedule(Loan loan, LocalDate startDate) {
         List<LoanRepaymentSchedule> schedules = new ArrayList<>();
+        if (loan == null || loan.getAmount() == null || loan.getAmount().compareTo(BigDecimal.ZERO) <= 0
+                || loan.getTermMonths() == null || loan.getTermMonths() <= 0) {
+            return schedules;
+        }
+
         BigDecimal balance = loan.getAmount();
-        BigDecimal emi = loan.getEmiAmount();
-        BigDecimal monthlyRate = loan.getInterestRate().divide(BigDecimal.valueOf(1200), 10, RoundingMode.HALF_UP);
+        BigDecimal annualRate = loan.getInterestRate() != null ? loan.getInterestRate() : BigDecimal.ZERO;
+        BigDecimal emi = loan.getEmiAmount() != null
+                ? loan.getEmiAmount()
+                : calculateMonthlyEmi(balance, annualRate, loan.getTermMonths());
+        BigDecimal monthlyRate = annualRate.divide(BigDecimal.valueOf(1200), 10, RoundingMode.HALF_UP);
 
         LocalDate dueDate = startDate != null ? startDate.plusMonths(1) : LocalDate.now().plusMonths(1);
 
