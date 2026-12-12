@@ -1,5 +1,14 @@
 import { Transaction } from '../types';
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function buildTransactionReceiptHtml(
   tx: Transaction,
   accountNumber: string,
@@ -9,12 +18,16 @@ export function buildTransactionReceiptHtml(
     dateStyle: 'medium',
     timeStyle: 'medium',
   });
+  const formattedAmount = Number(tx.amount).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Transaction Receipt - ${tx.transactionId}</title>
+  <title>Transaction Receipt - ${escapeHtml(tx.transactionId)}</title>
   <style>
     body { font-family: 'Segoe UI', Arial, sans-serif; background: #F3E7D4; color: #1B130D; padding: 32px; }
     .card { max-width: 640px; margin: 0 auto; background: #FFFDF9; border: 2px solid #CEB896; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(27,19,13,0.08); }
@@ -40,21 +53,21 @@ export function buildTransactionReceiptHtml(
         <div class="brand">Bank</div>
         <div style="font-size:12px;opacity:0.85;">Official Transaction Receipt</div>
       </div>
-      <span class="badge">${tx.status}</span>
+      <span class="badge">${escapeHtml(tx.status)}</span>
     </div>
     <div class="body">
       <div class="amount-box">
-        <div class="amount-label">${tx.type} AMOUNT</div>
-        <div class="amount-value">₹${Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div class="amount-label">${escapeHtml(tx.type)} AMOUNT</div>
+        <div class="amount-value">₹${escapeHtml(formattedAmount)}</div>
       </div>
       <table>
-        <tr><td class="label">Transaction Reference</td><td class="val">${tx.transactionId}</td></tr>
-        <tr><td class="label">Account Number</td><td class="val">${accountNumber}</td></tr>
-        <tr><td class="label">Account Holder</td><td class="val">${accountHolder}</td></tr>
-        <tr><td class="label">Operation Type</td><td class="val">${tx.type}</td></tr>
-        ${tx.sourceAccountNumber ? `<tr><td class="label">Source Account</td><td class="val">${tx.sourceAccountNumber}</td></tr>` : ''}
-        ${tx.destinationAccountNumber ? `<tr><td class="label">Destination Account</td><td class="val">${tx.destinationAccountNumber}</td></tr>` : ''}
-        <tr><td class="label">Date &amp; Time</td><td class="val">${timestamp}</td></tr>
+        <tr><td class="label">Transaction Reference</td><td class="val">${escapeHtml(tx.transactionId)}</td></tr>
+        <tr><td class="label">Account Number</td><td class="val">${escapeHtml(accountNumber)}</td></tr>
+        <tr><td class="label">Account Holder</td><td class="val">${escapeHtml(accountHolder)}</td></tr>
+        <tr><td class="label">Operation Type</td><td class="val">${escapeHtml(tx.type)}</td></tr>
+        ${tx.sourceAccountNumber ? `<tr><td class="label">Source Account</td><td class="val">${escapeHtml(tx.sourceAccountNumber)}</td></tr>` : ''}
+        ${tx.destinationAccountNumber ? `<tr><td class="label">Destination Account</td><td class="val">${escapeHtml(tx.destinationAccountNumber)}</td></tr>` : ''}
+        <tr><td class="label">Date &amp; Time</td><td class="val">${escapeHtml(timestamp)}</td></tr>
       </table>
     </div>
     <div class="footer">
