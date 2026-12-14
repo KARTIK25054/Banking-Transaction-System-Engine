@@ -538,3 +538,30 @@ Flyway migration `V9__teller_module_schema.sql` adds fine-grained authority RBAC
 * **Branch Isolation:** Staff assigned to `BR001` are blocked with HTTP `403` from querying or transacting on `BR002` customer records and accounts.
 
 For full architectural designs and Mermaid diagrams, consult [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## Running with Docker (Full-Stack Container Deployment)
+
+This repository runs end-to-end as a three-container stack (`postgres:16-alpine`, Spring Boot `Java 17`, and `React 18 + Nginx`) without installing Java, Maven, PostgreSQL, or Node.js on the host:
+
+```bash
+# 1. Clone from GitHub and start PostgreSQL, Backend, and Frontend containers
+git clone https://github.com/KARTIK25054/Banking-Transaction-System-Engine.git
+cd Banking-Transaction-System-Engine
+docker compose up --build
+```
+
+- **Provisioned Containers (`docker-compose.yml`):**
+  - **`bank-postgres`** (`postgres:16-alpine` on port `5432`, database `banking_db`, persistent volume `pgdata`)
+  - **`bank-backend`** (`Spring Boot 3.3.5` on port `8080`, automatically applies Flyway migrations `V1`–`V14` and demo seed data on startup)
+  - **`bank-frontend`** (`React 18` SPA served by Nginx on port `3000`, proxying `/api` and `/ws` to `bank-backend`)
+- **Verify Live Stack & Logs:**
+  ```bash
+  docker compose ps
+  curl http://localhost:8080/actuator/health
+  docker compose logs -f bank-backend
+  ```
+- **Access UI & Stop Stack:**
+  - Open `http://localhost:3000` (sign in with demo user `aarav_sharma` / password `password`).
+  - Stop containers cleanly with `docker compose down` (or `docker compose down -v` to reset the `pgdata` volume).
