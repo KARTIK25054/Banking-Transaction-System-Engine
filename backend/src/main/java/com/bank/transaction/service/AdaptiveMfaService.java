@@ -225,7 +225,7 @@ public class AdaptiveMfaService {
 
         AdaptiveRiskEngine.RiskAssessmentResult risk = riskEngine.evaluate(riskCtx);
 
-        if (risk.isBlockOperation()) {
+        if (properties.isEnabled() && risk.isBlockOperation()) {
             settings.setLockedUntil(now.plusMinutes(properties.getLockoutDurationMinutes()));
             mfaSettingsRepository.save(settings);
             securityEventService.recordEvent(
@@ -238,7 +238,7 @@ public class AdaptiveMfaService {
         }
 
         // If MFA challenge is required, issue ONLY a short-lived MFA_PENDING token (never full access JWT)
-        if (risk.isRequiresMfa()) {
+        if (properties.isEnabled() && risk.isRequiresMfa()) {
             String requiredMethod = resolveRequiredMethod(settings);
             AuthenticationChallenge challenge = createChallenge(
                     user,
