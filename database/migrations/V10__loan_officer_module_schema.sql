@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V10 Enterprise Bank Loan Officer Module Schema
+--  Banking System: V10 Enterprise Bank Loan Officer Module Schema
 -- Adds 25 granular LOAN_* permissions, loan_officer_profiles, multi-branch isolation,
 -- extended loan lifecycle statuses, document verification, credit assessments,
 -- maker-checker loan approvals, disbursements, installment & overdue follow-ups,
