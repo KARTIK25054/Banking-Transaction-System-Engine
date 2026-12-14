@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V7 Adaptive Multi-Factor Authentication (AMFA) Schema
+-- Banking Transaction System: V7 Adaptive Multi-Factor Authentication (AMFA) Schema
 -- Tables: user_mfa_settings, trusted_devices, authentication_challenges,
 --         otp_verifications, security_events
 -- ==============================================================================

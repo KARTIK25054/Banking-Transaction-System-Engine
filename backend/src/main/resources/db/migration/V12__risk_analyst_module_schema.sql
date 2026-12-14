@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V12 Enterprise Risk Analyst Module Schema
+-- Banking Transaction System: V12 Enterprise Risk Analyst Module Schema
 -- Adds 35 granular RISK_* permissions, risk_analyst_profiles (with branch scope),
 -- customer_risk_profiles (explainable scoring), risk_investigations workspace,
 -- risk_case_notes, risk_evidence, risk_rules catalog, risk_rule_change_requests,
@@ -70,7 +70,7 @@ ON CONFLICT DO NOTHING;
 
 -- 2. Seed BR002 Risk Analyst (arjun_rao, Password: "password") for multi-branch isolation
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('arjun_rao', 'arjun.rao@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('arjun_rao', 'arjun.rao@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id)

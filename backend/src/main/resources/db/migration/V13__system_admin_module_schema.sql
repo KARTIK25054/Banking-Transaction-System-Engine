@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V13 Enterprise System Administrator Module Schema
+-- Banking Transaction System: V13 Enterprise System Administrator Module Schema
 -- Adds SYSTEM_ADMIN role, custom role hierarchy metadata, user lifecycle fields,
 -- 46 granular SYSTEM_* permissions, system_admin_profiles (primary & delegated),
 -- live user_sessions, system_configurations & configuration_change_requests,
@@ -125,8 +125,8 @@ CREATE TABLE IF NOT EXISTS system_admin_profiles (
 
 -- Seed Primary & Delegated System Administrator users (password: "password")
 INSERT INTO users (username, email, password_hash, enabled, status, verification_status, created_by) VALUES
-('nisha_deshmukh', 'nisha.deshmukh@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE, 'ACTIVE', 'VERIFIED', 'SYSTEM_SEED'),
-('kabir_sen',      'kabir.sen@apexbank.com',      '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE, 'ACTIVE', 'VERIFIED', 'SYSTEM_SEED')
+('nisha_deshmukh', 'nisha.deshmukh@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE, 'ACTIVE', 'VERIFIED', 'SYSTEM_SEED'),
+('kabir_sen',      'kabir.sen@bank.internal',      '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE, 'ACTIVE', 'VERIFIED', 'SYSTEM_SEED')
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id)
@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS configuration_change_requests (
 );
 
 INSERT INTO system_configurations (config_key, category, display_name, current_value, previous_value, value_type, sensitive, requires_approval, editable, description, updated_by) VALUES
-('app.name',                          'GENERAL',      'Application Title',             'Apex Banking Transaction Engine', 'Apex Banking Transaction Engine', 'STRING',  FALSE, FALSE, TRUE,  'Primary platform display name across headers and notifications', 'SYSTEM'),
+('app.name',                          'GENERAL',      'Application Title',             'Banking Transaction Engine', 'Banking Transaction Engine', 'STRING',  FALSE, FALSE, TRUE,  'Primary platform display name across headers and notifications', 'SYSTEM'),
 ('app.environment',                   'GENERAL',      'Runtime Environment Label',     'DEVELOPMENT',                     'DEVELOPMENT',                     'STRING',  FALSE, TRUE,  FALSE, 'Explicit runtime badge preventing dev/prod confusion',           'SYSTEM'),
 ('app.maintenance_mode',              'MAINTENANCE',  'Maintenance Mode Active',       'false',                           'false',                           'BOOLEAN', TRUE,  TRUE,  TRUE,  'Restricts non-admin traffic during planned upgrades',            'SYSTEM'),
 ('app.maintenance_window_banner',     'MAINTENANCE',  'Scheduled Maintenance Banner',  'None scheduled',                  'None scheduled',                  'STRING',  FALSE, FALSE, TRUE,  'Public announcement banner for scheduled downtime',              'SYSTEM'),
@@ -251,8 +251,8 @@ CREATE TABLE IF NOT EXISTS notification_templates (
 );
 
 INSERT INTO notification_templates (template_code, channel, subject, body_template, enabled) VALUES
-('LOGIN_OTP_CHALLENGE', 'EMAIL', 'Apex Bank Verification Code', 'Your one-time verification code is {{OTP}}. Never share this code with bank staff.', TRUE),
-('PASSWORD_CHANGED',    'EMAIL', 'Security Alert: Password Updated', 'Your Apex Bank account password was changed at {{TIMESTAMP}}. If unauthorized, contact security immediately.', TRUE),
+('LOGIN_OTP_CHALLENGE', 'EMAIL', 'Bank Verification Code', 'Your one-time verification code is {{OTP}}. Never share this code with bank staff.', TRUE),
+('PASSWORD_CHANGED',    'EMAIL', 'Security Alert: Password Updated', 'Your Bank account password was changed at {{TIMESTAMP}}. If unauthorized, contact security immediately.', TRUE),
 ('MAINTENANCE_NOTICE',  'IN_APP','Scheduled Platform Maintenance', 'Core banking services will undergo maintenance from {{START_TIME}} to {{END_TIME}}.', TRUE),
 ('LOW_DISK_WARNING',    'EMAIL', 'Infrastructure Warning: Storage Threshold', 'Disk usage on node {{HOST}} reached {{PERCENT}}%.', TRUE)
 ON CONFLICT (template_code) DO NOTHING;

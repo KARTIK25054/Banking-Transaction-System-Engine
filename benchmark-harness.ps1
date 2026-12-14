@@ -9,7 +9,7 @@ param(
 )
 
 Write-Host "========================================================================" -ForegroundColor Cyan
-Write-Host "  APEX BANK - HIGH CONCURRENCY BENCHMARK HARNESS" -ForegroundColor Cyan
+Write-Host "  BANKING TRANSACTION SYSTEM - HIGH CONCURRENCY BENCHMARK HARNESS" -ForegroundColor Cyan
 Write-Host "========================================================================" -ForegroundColor Cyan
 Write-Host " Simulation Run ID  : $SimulationRunId" -ForegroundColor Yellow
 Write-Host " Target Concurrency : $Threads Threads" -ForegroundColor Yellow

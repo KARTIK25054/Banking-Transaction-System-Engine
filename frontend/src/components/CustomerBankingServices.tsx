@@ -300,7 +300,7 @@ export const CustomerBankingServices: React.FC<CustomerBankingServicesProps> = (
             customerId: selectedAccount.customerId,
             customerNumber: `CUST100${selectedAccount.customerId || 1}`,
             customerName: selectedAccount.customerName || 'Aarav Sharma',
-            customerEmail: 'aarav.sharma@apexbank.com',
+            customerEmail: 'aarav.sharma@bank.internal',
             accountNumber: selectedAccount.accountNumber,
             amount: 150000,
             interestRate: 8.5,

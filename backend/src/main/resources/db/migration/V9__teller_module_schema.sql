@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V9 Enterprise Bank Teller Module Schema
+-- Banking Transaction System: V9 Enterprise Bank Teller Module Schema
 -- Adds Branches, Granular Permissions, Teller Profiles, Cash Drawers & Ledger,
 -- Cash Reconciliations, Cheques, Service Requests, Complaints, Reversals & Approvals.
 -- ==============================================================================
@@ -124,8 +124,8 @@ CREATE TABLE IF NOT EXISTS branches (
 );
 
 INSERT INTO branches (branch_code, branch_name, city, ifsc_code, status) VALUES
-('BR001', 'Apex Financial District Main Branch', 'Hyderabad', 'APEX0001001', 'ACTIVE'),
-('BR002', 'Bengaluru Tech Park Branch', 'Bengaluru', 'APEX0002001', 'ACTIVE')
+('BR001', 'Financial District Main Branch', 'Hyderabad', 'BANK0001001', 'ACTIVE'),
+('BR002', 'Bengaluru Tech Park Branch', 'Bengaluru', 'BANK0002001', 'ACTIVE')
 ON CONFLICT (branch_code) DO NOTHING;
 
 -- Attach branches and KYC status to existing customers & accounts
@@ -146,7 +146,7 @@ WHERE branch_id IS NULL;
 
 -- Seed dedicated BR002 customer & account for multi-branch isolation verification
 INSERT INTO customers (customer_number, user_id, first_name, last_name, email, phone, address, branch_id, kyc_status)
-SELECT 'CUST2001', NULL, 'Siddharth', 'Menon', 'siddharth.menon.br2@apexbank.com', '+91 9845001122',
+SELECT 'CUST2001', NULL, 'Siddharth', 'Menon', 'siddharth.menon.br2@bank.internal', '+91 9845001122',
        '88 Outer Ring Road, Bengaluru', b.id, 'PENDING'
 FROM branches b WHERE b.branch_code = 'BR002'
 ON CONFLICT (customer_number) DO NOTHING;
@@ -168,9 +168,9 @@ ALTER TABLE transactions ADD CONSTRAINT chk_transaction_status
 
 -- 4. Seed Branch Manager (vikram_mehta), Branch 2 Teller (daniel_brooks), and Auditor (elena_rostova)
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('vikram_mehta', 'vikram.mehta@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('daniel_brooks', 'daniel.brooks@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('elena_rostova', 'elena.rostova@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('vikram_mehta', 'vikram.mehta@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('daniel_brooks', 'daniel.brooks@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('elena_rostova', 'elena.rostova@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id)

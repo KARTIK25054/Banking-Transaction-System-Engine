@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V1 Initial Schema Definition
+-- Banking Transaction System: V1 Initial Schema Definition
 -- High-concurrency transaction processing engine
 -- ==============================================================================
 

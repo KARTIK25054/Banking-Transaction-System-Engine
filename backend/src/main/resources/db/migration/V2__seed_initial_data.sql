@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V2 Initial Seed Data
+-- Banking Transaction System: V2 Initial Seed Data
 -- Standard roles, administrative users, customers, and accounts
 -- ==============================================================================
 
@@ -14,11 +14,11 @@ ON CONFLICT (name) DO NOTHING;
 -- 2. Insert Default Users (Password: "password" -> BCrypt hash)
 -- Standard BCrypt hash for "password": $2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('admin', 'admin@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('teller1', 'teller1@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('analyst1', 'analyst1@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('john_doe', 'john.doe@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
-('jane_smith', 'jane.smith@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('admin', 'admin@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('teller1', 'teller1@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('analyst1', 'analyst1@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('john_doe', 'john.doe@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE),
+('jane_smith', 'jane.smith@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 -- Map User Roles
@@ -44,12 +44,12 @@ ON CONFLICT DO NOTHING;
 
 -- 3. Insert Customers
 INSERT INTO customers (customer_number, user_id, first_name, last_name, email, phone, address)
-SELECT 'CUST1001', u.id, 'John', 'Doe', 'john.doe@apexbank.com', '+91 9876543210', '101 Financial District, Cyberabad'
+SELECT 'CUST1001', u.id, 'John', 'Doe', 'john.doe@bank.internal', '+91 9876543210', '101 Financial District, Cyberabad'
 FROM users u WHERE u.username = 'john_doe'
 ON CONFLICT (customer_number) DO NOTHING;
 
 INSERT INTO customers (customer_number, user_id, first_name, last_name, email, phone, address)
-SELECT 'CUST1002', u.id, 'Jane', 'Smith', 'jane.smith@apexbank.com', '+91 9876543211', '204 High Street, Jubilee Hills'
+SELECT 'CUST1002', u.id, 'Jane', 'Smith', 'jane.smith@bank.internal', '+91 9876543211', '204 High Street, Jubilee Hills'
 FROM users u WHERE u.username = 'jane_smith'
 ON CONFLICT (customer_number) DO NOTHING;
 

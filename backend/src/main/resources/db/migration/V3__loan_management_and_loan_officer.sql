@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V3 Loan Management and Loan Officer RBAC
+-- Banking Transaction System: V3 Loan Management and Loan Officer RBAC
 -- Adds LOAN_OFFICER role, loan applications, repayment schedules & audit trail
 -- ==============================================================================
 
@@ -10,7 +10,7 @@ ON CONFLICT (name) DO NOTHING;
 
 -- 2. Insert Default Loan Officer User (Password: "password")
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('loan_officer1', 'loan.officer1@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('loan_officer1', 'loan.officer1@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 -- Map Loan Officer Role

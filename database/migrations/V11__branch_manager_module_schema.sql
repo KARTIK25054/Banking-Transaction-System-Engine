@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V11 Enterprise Branch Manager Module Schema
+-- Banking Transaction System: V11 Enterprise Branch Manager Module Schema
 -- Adds BRANCH_MANAGER role, 40 granular BRANCH_* permissions, branch operational
 -- configuration, branch_manager_profiles, centralized maker-checker
 -- branch_approval_requests, fraud_alert_escalations, employee_assignments, and
@@ -112,7 +112,7 @@ ALTER TABLE fraud_alerts ADD CONSTRAINT chk_fraud_alert_status
 
 -- 4. Seed Dedicated BR002 Branch Manager (sanjay_kapoor, Password: "password") & Align vikram_mehta on BR001
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('sanjay_kapoor', 'sanjay.kapoor@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('sanjay_kapoor', 'sanjay.kapoor@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 -- vikram_mehta retains BANK_MANAGER for backward compatibility AND receives BRANCH_MANAGER on BR001

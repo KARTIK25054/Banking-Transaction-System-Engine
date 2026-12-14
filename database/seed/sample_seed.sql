@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Development Seed Data
+-- Banking Transaction System: Development Seed Data
 -- Can be executed via psql:
 -- psql -U postgres -d banking_db -f database/seed/sample_seed.sql
 -- ==============================================================================

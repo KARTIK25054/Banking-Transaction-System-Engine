@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 1 - Top Accounts by Transaction Volume
+-- Banking Transaction System: Report 1 - Top Accounts by Transaction Volume
 -- Description: Aggregates total inbound/outbound volume and transaction counts
 --              per account, joined with customer details and current balances.
 -- Performance: Utilizes idx_transactions_source_acc and idx_transactions_dest_acc

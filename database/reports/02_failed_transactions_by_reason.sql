@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 2 - Failed Transactions Grouped by Reason
+-- Banking Transaction System: Report 2 - Failed Transactions Grouped by Reason
 -- Description: Analyzes failed transaction patterns, error categories,
 --              impacted accounts, and error distribution percentages.
 -- Performance: Utilizes idx_failed_txn_error_cat and idx_failed_txn_account_id

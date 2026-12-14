@@ -101,7 +101,7 @@ class SystemAdminWorkflowIntegrationTest {
         mockMvc.perform(post("/api/system-admin/users")
                         .header("Authorization", "Bearer " + primaryJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + newUsername + "\",\"email\":\"" + newUsername + "@apexbank.test\","
+                        .content("{\"username\":\"" + newUsername + "\",\"email\":\"" + newUsername + "@bank.test\","
                                 + "\"temporaryPassword\":\"TempPass@123\",\"roleName\":\"TELLER\",\"branchCode\":\"BR001\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.username").value(newUsername))
@@ -227,7 +227,7 @@ class SystemAdminWorkflowIntegrationTest {
                         .header("Authorization", "Bearer " + primaryJwt)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"branchCode\":\"" + branchCode + "\",\"branchName\":\"Tech Ops Hub " + suffix + "\","
-                                + "\"city\":\"Bengaluru\",\"ifscCode\":\"APEX000" + suffix + "\","
+                                + "\"city\":\"Bengaluru\",\"ifscCode\":\"BANK000" + suffix + "\","
                                 + "\"operatingHours\":\"Mon-Fri 09:00 - 17:00\",\"operationalStatus\":\"OPEN\","
                                 + "\"reason\":\"Provision regional ops center\"}"))
                 .andExpect(status().isOk())

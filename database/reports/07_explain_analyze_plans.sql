@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 7 - Query Execution Plans & Index Verification
+-- Banking Transaction System: Report 7 - Query Execution Plans & Index Verification
 -- Description: Runs EXPLAIN (ANALYZE, BUFFERS) on critical transaction engine,
 --              concurrency, and loan queries to prove index scans over table scans.
 -- ==============================================================================

@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 4 - High-Frequency Accounts (Velocity Spike Detection)
+-- Banking Transaction System: Report 4 - High-Frequency Accounts (Velocity Spike Detection)
 -- Description: Detects accounts exhibiting unusually high transaction velocity
 --              (more than N transactions in a rolling window). Used by Fraud & Risk.
 -- Performance: Utilizes idx_transactions_created_at with covering index filters

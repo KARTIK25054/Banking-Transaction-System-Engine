@@ -80,7 +80,7 @@ ON CONFLICT DO NOTHING;
 
 -- 2. Seed Regional Branch-2 Loan Officer for Multi-Branch Isolation Testing (Password: "password")
 INSERT INTO users (username, email, password_hash, enabled) VALUES
-('meera_iyer', 'meera.iyer@apexbank.com', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
+('meera_iyer', 'meera.iyer@bank.internal', '$2a$10$dXJ3SW6G7P50lGmMkkmwe.20cQQubK3.HZWzG3YB1tlRy.fqvM/BG', TRUE)
 ON CONFLICT (username) DO NOTHING;
 
 INSERT INTO user_roles (user_id, role_id)

@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 3 - Daily Transaction Volume & Operational Summary
+-- Banking Transaction System: Report 3 - Daily Transaction Volume & Operational Summary
 -- Description: Daily rollups grouped by transaction date and operation type.
 --              Computes counts, total volumes, average amounts, and success rates.
 -- Performance: Utilizes idx_transactions_created_at and idx_transactions_type

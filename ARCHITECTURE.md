@@ -219,7 +219,7 @@ When two threads concurrently execute transfers between the same two accounts in
 If Thread A acquires Lock(1) and attempts to acquire Lock(2), while Thread B acquires Lock(2) and attempts to acquire Lock(1), the database enters a **deadly circular wait (Deadlock)**, aborting one or both transactions.
 
 ### The Solution: Deterministic Ascending Lock Hierarchy
-ApexBank eliminates deadlocks at the mathematical model level by enforcing strict **deterministic lock acquisition**:
+Core Banking Engine eliminates deadlocks at the mathematical model level by enforcing strict **deterministic lock acquisition**:
 $$\text{firstLock} = \min(\text{sourceId}, \text{destId})$$
 $$\text{secondLock} = \max(\text{sourceId}, \text{destId})$$
 
@@ -268,7 +268,7 @@ sequenceDiagram
 
 ## 4. Transactional Outbox Pattern & Real-Time STOMP WebSockets
 
-To guarantee that database updates and client notifications never drift (solving the dual-write problem), ApexBank implements the **Transactional Outbox Pattern**:
+To guarantee that database updates and client notifications never drift (solving the dual-write problem), Core Banking Engine implements the **Transactional Outbox Pattern**:
 
 ```mermaid
 sequenceDiagram

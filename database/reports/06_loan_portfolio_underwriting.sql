@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 6 - Loan Portfolio Underwriting & Risk Analysis
+-- Banking Transaction System: Report 6 - Loan Portfolio Underwriting & Risk Analysis
 -- Description: Aggregates total loan portfolio volume, outstanding exposure,
 --              status distributions, DTI tier segmentation, and credit risk bands.
 -- Performance: Utilizes idx_loans_status, idx_loans_customer_id, and idx_loans_created_at

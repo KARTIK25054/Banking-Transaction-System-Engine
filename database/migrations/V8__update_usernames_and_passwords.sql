@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: V8 Update Usernames to firstname_lastname & Password
+-- Banking Transaction System: V8 Update Usernames to firstname_lastname & Password
 -- Updates seeded user accounts to firstname_lastname format and ensures all
 -- users have password "password" (BCrypt hash).
 -- ==============================================================================
@@ -7,37 +7,37 @@
 -- Update seeded usernames and emails to firstname_lastname format
 UPDATE users
 SET username = 'aarav_sharma',
-    email    = 'aarav.sharma@apexbank.com'
+    email    = 'aarav.sharma@bank.internal'
 WHERE username = 'john_doe'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'aarav_sharma');
 
 UPDATE users
 SET username = 'priya_patel',
-    email    = 'priya.patel@apexbank.com'
+    email    = 'priya.patel@bank.internal'
 WHERE username = 'jane_smith'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'priya_patel');
 
 UPDATE users
 SET username = 'rohan_kulkarni',
-    email    = 'rohan.kulkarni@apexbank.com'
+    email    = 'rohan.kulkarni@bank.internal'
 WHERE username = 'teller1'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'rohan_kulkarni');
 
 UPDATE users
 SET username = 'ananya_verma',
-    email    = 'ananya.verma@apexbank.com'
+    email    = 'ananya.verma@bank.internal'
 WHERE username = 'loan_officer1'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'ananya_verma');
 
 UPDATE users
 SET username = 'kavya_nair',
-    email    = 'kavya.nair@apexbank.com'
+    email    = 'kavya.nair@bank.internal'
 WHERE username = 'analyst1'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'kavya_nair');
 
 UPDATE users
 SET username = 'system_administrator',
-    email    = 'system.administrator@apexbank.com'
+    email    = 'system.administrator@bank.internal'
 WHERE username = 'admin'
   AND NOT EXISTS (SELECT 1 FROM users u2 WHERE u2.username = 'system_administrator');
 

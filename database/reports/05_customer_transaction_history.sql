@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 5 - Customer Detailed Transaction History & Ledger
+-- Banking Transaction System: Report 5 - Customer Detailed Transaction History & Ledger
 -- Description: Generates a full chronological statement of debits and credits
 --              across all accounts owned by a customer, with running net flows.
 -- Performance: Utilizes idx_transactions_source_acc and idx_accounts_customer_id

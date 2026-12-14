@@ -1,6 +1,6 @@
 # Production SQL Reports & Performance Execution Plans
 
-This directory contains production-grade SQL analytical reports and query execution plans for the Apex Banking Transaction System.
+This directory contains production-grade SQL analytical reports and query execution plans for the Banking Transaction System.
 
 ---
 

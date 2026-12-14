@@ -1,5 +1,5 @@
 -- ==============================================================================
--- Apex Banking System: Report 8 - Simulation Consistency & Integrity SQL Audit
+-- Banking Transaction System: Report 8 - Simulation Consistency & Integrity SQL Audit
 -- Description: Audits ACID financial invariants across transactions, accounts,
 --              transaction_audit, failed_transactions, and PostgreSQL lock stats.
 -- Matches checks executed programmatically by DatabaseConsistencyVerifier.java.

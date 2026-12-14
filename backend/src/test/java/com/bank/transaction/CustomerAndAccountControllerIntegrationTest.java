@@ -41,7 +41,7 @@ class CustomerAndAccountControllerIntegrationTest {
         CustomerCreateRequest request = new CustomerCreateRequest(
                 "Alice",
                 "Wonder",
-                "alice." + System.currentTimeMillis() + "@apexbank.com",
+                "alice." + System.currentTimeMillis() + "@bank.internal",
                 "+91 9876500001",
                 "404 Silicon Oasis, Bangalore"
         );
@@ -73,7 +73,7 @@ class CustomerAndAccountControllerIntegrationTest {
         CustomerCreateRequest createReq = new CustomerCreateRequest(
                 "Robert",
                 "Patterson",
-                "robert." + System.currentTimeMillis() + "@apexbank.com",
+                "robert." + System.currentTimeMillis() + "@bank.internal",
                 "+91 9876500002",
                 "Old Address 12"
         );
